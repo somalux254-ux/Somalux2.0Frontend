@@ -17,7 +17,7 @@ const SubmissionDetailModal = ({ submission, type, busy, onClose, onApprove, onR
     
     // Otherwise, construct full Supabase public URL
     const bucket = type === 'past_papers' ? 'past-papers' : 'elib-books';
-    const supabaseUrl = 'https://agirxwnwpxpddaqylucg.supabase.co';
+    const supabaseUrl = 'https://qvlcgnegumsuibxuguat.supabase.co';
     return `${supabaseUrl}/storage/v1/object/public/${bucket}/${fileUrl}`;
   };
 

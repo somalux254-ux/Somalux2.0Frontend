@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FiEdit2, FiFolder, FiSearch, FiTrash2 } from 'react-icons/fi';
+import { FiEdit2, FiFolder, FiGithub, FiSearch, FiTrash2 } from 'react-icons/fi';
 import { useAdminUI } from '../AdminUIContext';
 import { supabase } from '../../supabaseClient';
 import { createCategory, deleteCategory, fetchCategories, updateCategory } from '../api';
+import { syncGitHubBooks } from '../githubFolderImportApi';
 import { seedDefaultCategories } from '../../seedDefaultCategories';
 
 const Categories = () => {
@@ -16,6 +17,7 @@ const Categories = () => {
   const [editingId, setEditingId] = useState(null);
   const [draft, setDraft] = useState({ name: '' });
   const [saving, setSaving] = useState(false);
+  const [syncingGitHub, setSyncingGitHub] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -40,6 +42,24 @@ const Categories = () => {
   };
 
   useEffect(() => { load(); }, []);
+
+  const syncFromGitHub = async () => {
+    setSyncingGitHub(true);
+    try {
+      const result = await syncGitHubBooks({ forceRefresh: true });
+      await load();
+      const issueCount = (result.scanErrors?.length || 0) + (result.failures?.length || 0);
+      const message = `GitHub scan complete: ${result.scanned || 0} found, ${result.imported || 0} imported, ${result.alreadyPresent || 0} already present, ${result.skippedTooLarge || 0} over 95 MB, ${result.skippedInvalidPdf || 0} invalid.`;
+      showToast({
+        type: issueCount ? 'error' : 'success',
+        message: issueCount ? `${message} ${issueCount} scan or import issues reported.` : message
+      });
+    } catch (error) {
+      showToast({ type: 'error', message: error?.message || 'Could not sync books from GitHub.' });
+    } finally {
+      setSyncingGitHub(false);
+    }
+  };
 
   const filteredRows = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
@@ -162,6 +182,9 @@ const Categories = () => {
           />
         </div>
         <div className="category-add" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn" onClick={syncFromGitHub} disabled={saving || syncingGitHub}>
+            <FiGithub size={15} /> {syncingGitHub ? 'Syncing GitHub...' : 'Sync GitHub books'}
+          </button>
           <button className="btn" onClick={seedDefaults} disabled={saving}>
             Seed defaults
           </button>
@@ -212,6 +235,7 @@ const Categories = () => {
           </tbody>
         </table>
       </div>
+
     </div>
   );
 };

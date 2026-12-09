@@ -26,7 +26,8 @@ import { booksCache } from './utils/cacheManager';
 import { perfOptimizer } from './utils/performanceOptimizer';
 import { indexedDBCache } from './utils/indexedDBCache';
 import { fetchBooksOptimized } from './utils/optimizedQueries';
-import { getBookSignedUrl } from './Admin/api';
+import { fetchCategories, getBookSignedUrl, getBookCoverUrl } from './Admin/api';
+import { syncGitHubBooks } from './Admin/githubFolderImportApi';
 import { popBackAction, pushBackAction } from '../services/backNavigation';
 import { mergeBookCategories } from './defaultBookCategories';
 const highlightSearchText = (text, searchText) => {
@@ -70,12 +71,15 @@ export const BookPanel = ({ demoMode = false }) => {
   const [categoryFilterId, setCategoryFilterId] = useState(null);
   const [categoryFilterName, setCategoryFilterName] = useState(null);
   const [filteredByCategory, setFilteredByCategory] = useState(null);
+  const [categoryRefreshVersion, setCategoryRefreshVersion] = useState(0);
   const [categories, setCategories] = useState([]);
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const categoryMenuRef = useRef(null);
   const initialBooksLoadRef = useRef(false);
+  const syncedGitHubBooksForUserRef = useRef(null);
   const previousSearchTermRef = useRef('');
   const booksFetchesRef = useRef(new Map());
+  const fetchSearchRef = useRef(null);
   const { openReader, closeReaderView, isReaderOpen } = useReaderAudio();
 
   // Simple network error modal state
@@ -83,6 +87,21 @@ export const BookPanel = ({ demoMode = false }) => {
   const [networkRetryPage, setNetworkRetryPage] = useState(1);
 
   const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+  const loadBookCategories = useCallback(async () => {
+    return fetchCategories();
+  }, []);
+
+  const clearSearchCaches = useCallback(() => {
+    try {
+      const keysToRemove = [];
+      for (let index = 0; index < localStorage.length; index += 1) {
+        const key = localStorage.key(index);
+        if (key?.startsWith('search_cache_')) keysToRemove.push(key);
+      }
+      keysToRemove.forEach(key => localStorage.removeItem(key));
+    } catch {}
+  }, []);
 
   const booksRef = useRef(books);
   booksRef.current = books;
@@ -120,25 +139,32 @@ export const BookPanel = ({ demoMode = false }) => {
 
   useEffect(() => {
     let mounted = true;
-    supabase
-      .from('categories')
-      .select('id, name')
-      .order('name')
-      .then(({ data, error }) => {
-        if (error) throw error;
-        if (mounted) {
-          const merged = mergeBookCategories(data || []);
+    const refreshCategories = () => {
+      loadBookCategories()
+        .then(merged => {
+          if (!mounted) return;
+          clearSearchCaches();
           setCategories(merged);
-        }
-      })
-      .catch((error) => {
-        if (mounted) {
-          setCategories(mergeBookCategories([]));
-        }
-      });
+        })
+        .catch(() => {
+          if (mounted) setCategories(mergeBookCategories([]));
+        });
+    };
 
-    return () => { mounted = false; };
-  }, []);
+    refreshCategories();
+    let channel = null;
+    try {
+      channel = supabase
+        .channel('public:categories')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, refreshCategories)
+        .subscribe();
+    } catch {}
+
+    return () => {
+      mounted = false;
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [clearSearchCaches, loadBookCategories]);
 
   useEffect(() => {
     const closeCategoryMenu = (event) => {
@@ -159,10 +185,13 @@ export const BookPanel = ({ demoMode = false }) => {
 /*******  4b59b5d0-5dd5-4852-b3b1-1400d5e8e97c  *******/
   const getCachedPageEntry = useCallback((page) => {
     try {
-      const raw = localStorage.getItem(`books_page_${page}`);
+      const raw = localStorage.getItem(`books_page_v2_${page}`);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      if (!parsed || !parsed.data || !parsed.ts) return null;
+      if (!parsed || !Array.isArray(parsed.data) || parsed.data.length === 0 || !parsed.ts) {
+        if (parsed) localStorage.removeItem(`books_page_${page}`);
+        return null;
+      }
       if (Date.now() - parsed.ts > CACHE_TTL_MS) {
         localStorage.removeItem(`books_page_${page}`);
         return null;
@@ -175,7 +204,7 @@ export const BookPanel = ({ demoMode = false }) => {
 
   const setCachedPage = useCallback((page, data, hasMore = data.length >= BOOKS_PER_PAGE) => {
     try {
-      localStorage.setItem(`books_page_${page}`, JSON.stringify({ ts: Date.now(), data, hasMore }));
+      localStorage.setItem(`books_page_v2_${page}`, JSON.stringify({ ts: Date.now(), data, hasMore }));
       const pages = JSON.parse(localStorage.getItem('books_pages_loaded') || '[]');
       if (!pages.includes(page)) {
         const next = [...pages, page].sort((a,b) => a-b);
@@ -188,7 +217,7 @@ export const BookPanel = ({ demoMode = false }) => {
     try {
       const key = `search_cache_${term.trim().toLowerCase()}_page_${page}`;
       const cached = JSON.parse(localStorage.getItem(key) || 'null');
-      if (!cached?.ts || Date.now() - cached.ts > CACHE_TTL_MS) {
+      if (!cached?.ts || !Array.isArray(cached.data) || cached.data.length === 0 || Date.now() - cached.ts > CACHE_TTL_MS) {
         if (cached) localStorage.removeItem(key);
         return null;
       }
@@ -274,6 +303,7 @@ export const BookPanel = ({ demoMode = false }) => {
     const rating = row.rating !== null && row.rating !== undefined ? row.rating : 0;
     const filePath = row.file_url || '';
     const ext = filePath.split('.').pop()?.toLowerCase() || 'pdf';
+    const coverImage = row.cover_image_url || row.cover_url || null;
    return {
   id: row.id,
   title: row.title || '',
@@ -284,7 +314,7 @@ export const BookPanel = ({ demoMode = false }) => {
   year: row.year || null,
   language: row.language || 'Unknown',
   isbn: row.isbn || '',
-  bookImage: row.cover_image_url || row.cover_url || 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 420"%3E%3Crect fill="%23333" width="300" height="420"/%3E%3Ctext x="50%25" y="50%25" font-family="Arial" font-size="24" fill="%23888" text-anchor="middle" dominant-baseline="middle"%3ENo Cover%3C/text%3E%3C/svg%3E',
+  bookImage: coverImage,
   rating,
   downloads: row.downloads_count || 0,
   newRelease: isNew,
@@ -308,7 +338,7 @@ export const BookPanel = ({ demoMode = false }) => {
       if (!forceRefresh) {
         // Layer 1: Memory cache (instant)
         const memCached = perfOptimizer.getMemoryCache(`books_page_${page}`);
-        if (memCached) {
+        if (memCached && Array.isArray(memCached.books) && memCached.books.length > 0) {
           setBooks(page === 1 ? memCached.books : prev => [...prev, ...memCached.books]);
           setHasMore(memCached.hasMore ?? true);
           setLoading(false);
@@ -385,7 +415,7 @@ export const BookPanel = ({ demoMode = false }) => {
 
       // Network error handling - modal disabled during startup
       try {
-        setNetworkRetryPage(page || 1);
+        setNetworkRetryPage(page);
         // Avoid blocking the entire library view with a modal during failed startup fetches.
         // Keep the page usable and allow the user to retry manually if needed.
         setShowNetworkModal(false);
@@ -548,35 +578,83 @@ export const BookPanel = ({ demoMode = false }) => {
     fetchAll();
   }, [showAuthModal, fetchAll]);
 
+  useEffect(() => {
+    const userIsAdmin = ['admin', 'super_admin'].includes(String(user?.role || '').toLowerCase())
+      || ['campuslives254@gmail.com', 'paltechsomalux@gmail.com', 'eliblearning@gmail.com']
+        .includes(String(user?.email || '').toLowerCase());
+    if (!user?.id || !userIsAdmin || syncedGitHubBooksForUserRef.current === user.id) return undefined;
+    syncedGitHubBooksForUserRef.current = user.id;
+    let mounted = true;
+
+    (async () => {
+      try {
+        await syncGitHubBooks();
+        if (!mounted) return;
+        await clearBookCaches();
+        setCategories(await loadBookCategories());
+        setCategoryRefreshVersion(version => version + 1);
+        if (searchTerm.trim().length >= 2) {
+          setCurrentPage(1);
+          await fetchSearchRef.current?.(searchTerm.trim(), 1);
+        } else {
+          await fetchAll(true, 1);
+        }
+      } catch {
+      }
+    })();
+
+    return () => { mounted = false; };
+  }, [user?.id, user?.email, user?.role, clearBookCaches, fetchAll, loadBookCategories, searchTerm]);
+
   // Initial load + realtime subscription with polling fallback
   useEffect(() => {
     if (showAuthModal) return undefined;
     let poller = null;
     let channel = null;
+    const refreshCatalog = async () => {
+      await clearBookCaches();
+      setCategories(await loadBookCategories());
+      setCategoryRefreshVersion(version => version + 1);
+      if (searchTerm.trim().length >= 2) {
+        setCurrentPage(1);
+        await fetchSearchRef.current?.(searchTerm.trim(), 1);
+      } else {
+        await fetchAll(true, currentPageRef.current);
+      }
+    };
+
+    poller = setInterval(() => {
+      refreshCatalog().catch(() => {});
+    }, 30 * 1000);
+
     try {
       channel = supabase
         .channel('public:books')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'books' }, async (payload) => {
           // Invalidate persistent caches and force refresh (DON'T reset page).
           await clearBookCaches();
-          fetchAll(true, currentPageRef.current);
+          setCategoryRefreshVersion(version => version + 1);
+          if (searchTerm.trim().length >= 2) {
+            setCurrentPage(1);
+            await fetchSearchRef.current?.(searchTerm.trim(), 1);
+          } else {
+            await fetchAll(true, currentPageRef.current);
+          }
         })
         .subscribe((status) => {
           if (status === 'SUBSCRIBED') {
             if (poller) { clearInterval(poller); poller = null; }
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            if (poller) { clearInterval(poller); poller = null; }
           }
         });
     } catch (err) {
-      if (poller) { clearInterval(poller); poller = null; }
+      channel = null;
     }
 
     return () => {
       if (channel) supabase.removeChannel(channel);
       if (poller) clearInterval(poller);
     };
-  }, [user?.id, loadingUser, showAuthModal, fetchAll, clearBookCaches]);
+  }, [user?.id, loadingUser, showAuthModal, fetchAll, clearBookCaches, loadBookCategories, searchTerm]);
 
   useEffect(() => {
     try {
@@ -681,7 +759,7 @@ export const BookPanel = ({ demoMode = false }) => {
     })();
 
     return () => { mounted = false; };
-  }, [categoryFilterId, mapRowToUi]);
+  }, [categoryFilterId, categoryRefreshVersion, mapRowToUi]);
 
   const filteredBooks = useMemo(() => {
     const source = filteredByCategory !== null ? filteredByCategory : books;
@@ -732,6 +810,10 @@ export const BookPanel = ({ demoMode = false }) => {
     const start = (currentPage - 1) * BOOKS_PER_PAGE;
     return filteredBooks.slice(start, start + BOOKS_PER_PAGE);
   }, [filteredBooks, currentPage]);
+
+  const selectedCategoryName = categoryFilterId
+    ? categories.find(category => String(category.id) === String(categoryFilterId))?.name || categoryFilterName || 'Category'
+    : '';
 
   // Server-side search fetch (paginated) to provide accurate results when searching
   const fetchSearch = useCallback(async (term, page = 1) => {
@@ -802,6 +884,8 @@ export const BookPanel = ({ demoMode = false }) => {
       setLoading(false);
     }
   }, [BOOKS_PER_PAGE, categories, getSearchCachedPage, mapRowToUi, setSearchCachedPage]);
+
+  fetchSearchRef.current = fetchSearch;
 
   // Debounced search effect: when searchTerm changes, perform server-side search
   useEffect(() => {
@@ -1064,9 +1148,14 @@ export const BookPanel = ({ demoMode = false }) => {
           <span className="search-iconBKP" aria-hidden="true">
             <FaSearch size={14} />
           </span>
+          {categoryFilterId && (
+            <span className="search-filter-chipBKP" title={selectedCategoryName}>
+              <span>{selectedCategoryName}{' '}</span>
+            </span>
+          )}
           <input
             type="text"
-            placeholder="Search books by title or author..."
+            placeholder={categoryFilterId ? '' : 'Search books by title or author...'}
             value={searchTerm}
             inputMode="search"
             enterKeyHint="search"
@@ -1087,13 +1176,26 @@ export const BookPanel = ({ demoMode = false }) => {
               setSearchTerm(e.target.value);
               setWelcomeMessage(false);
             }}
-            className="search-inputBKP"
+            className={`search-inputBKP${categoryFilterId ? ' search-inputBKP--with-filter' : ''}`}
             autoComplete="off"
           />
           {searchTerm && (
             <button
+              type="button"
               onClick={() => setSearchTerm('')}
               className="clear-buttonBKP"
+              aria-label="Clear search text"
+            >
+              <FiX size={16} />
+            </button>
+          )}
+          {categoryFilterId && (
+            <button
+              type="button"
+              onClick={clearCategoryFilter}
+              className="clear-buttonBKP"
+              aria-label={`Remove ${selectedCategoryName} filter`}
+              title={`Remove ${selectedCategoryName} filter`}
             >
               <FiX size={16} />
             </button>
@@ -1110,7 +1212,7 @@ export const BookPanel = ({ demoMode = false }) => {
               aria-haspopup="menu"
               aria-label="Filter books by category"
             >
-              <span>{categoryFilterId ? (categoryFilterName || 'Category') : 'All'}</span>
+              <span>{categoryFilterId ? selectedCategoryName : 'All'}</span>
               <FiChevronDown className="category-filter-chevronBKP" size={17} strokeWidth={3} />
             </button>
             {categoryMenuOpen && (
@@ -1241,7 +1343,7 @@ export const BookPanel = ({ demoMode = false }) => {
                       setShowWishlist(false);
                     }}
                   >
-                    <img src={book.bookImage} alt={book.title} className="rec-book-imgBKP" loading="lazy" decoding="async" />
+                    <BookCoverImage book={book} className="rec-book-imgBKP" loading="lazy" decoding="async" />
                     <div className="rec-book-infoBKP">
                       <h4 className="rec-book-titleBKP">{book.title}</h4>
                       <p className="rec-book-authorBKP">{book.author}</p>
@@ -1334,7 +1436,7 @@ export const BookPanel = ({ demoMode = false }) => {
                       <div className="badge-containerBKP">
                       </div>
 
-                      <img src={book.bookImage} alt={book.title} className="book-coverBKP" loading="lazy" decoding="async" />
+                      <BookCoverImage book={book} className="book-coverBKP" loading="lazy" decoding="async" />
 
                         <div className="card-contentBKP">
                           <h3 className="book-titleBKP">{highlightSearchText(book.title, debouncedSearchTerm)}</h3>
@@ -1368,7 +1470,7 @@ export const BookPanel = ({ demoMode = false }) => {
                       <div className="badge-containerBKP">
                       </div>
 
-                      <img src={book.bookImage} alt={book.title} className="book-coverBKP" loading="lazy" decoding="async" />
+                      <BookCoverImage book={book} className="book-coverBKP" loading="lazy" decoding="async" />
 
                       <div className="card-contentBKP">
                         <h3 className="book-titleBKP">{highlightSearchText(book.title, debouncedSearchTerm)}</h3>
@@ -1436,9 +1538,8 @@ export const BookPanel = ({ demoMode = false }) => {
 
               <div className="modal-bodyBKP" style={{ paddingTop: '0', paddingLeft: '0', paddingRight: '0' }}>
                 <div className="details-cover-wrapperBKP" style={{ display: 'block', paddingTop: '0.2rem' }}>
-                  <img
-                    src={selectedBook.bookImage}
-                    alt={selectedBook.title}
+                  <BookCoverImage
+                    book={selectedBook}
                     className="book-coverBKP details-book-coverBKP"
                     loading="lazy"
                     decoding="async"
@@ -1570,4 +1671,54 @@ export const BookPanel = ({ demoMode = false }) => {
       />
     </div>
   );
+};
+
+const BookCoverImage = ({ book, className = 'book-coverBKP', loading = 'lazy', decoding = 'async', style }) => {
+  const [source, setSource] = useState(() => book?.bookImage || makeTitledCoverFallback(book?.title, book?.author));
+
+  useEffect(() => {
+    let active = true;
+    const fallback = makeTitledCoverFallback(book?.title, book?.author);
+    if (book?.bookImage) {
+      setSource(book.bookImage);
+      return () => { active = false; };
+    }
+
+    setSource(fallback);
+    if (!book?.id) return () => { active = false; };
+
+    getBookCoverUrl(book.id)
+      .then(url => { if (active) setSource(url); })
+      .catch(() => { if (active) setSource(fallback); });
+
+    return () => { active = false; };
+  }, [book?.id, book?.bookImage, book?.title, book?.author]);
+
+  const handleImageError = () => {
+    if (book?.bookImage && source === book.bookImage && book?.id) {
+      getBookCoverUrl(book.id)
+        .then(setSource)
+        .catch(() => setSource(makeTitledCoverFallback(book.title, book.author)));
+      return;
+    }
+    setSource(makeTitledCoverFallback(book?.title, book?.author));
+  };
+
+  return (
+    <img
+      src={source}
+      alt={book?.title || 'Book cover'}
+      className={className}
+      loading={loading}
+      decoding={decoding}
+      style={style}
+      onError={handleImageError}
+    />
+  );
+};
+
+const makeTitledCoverFallback = (title, author) => {
+  const safeTitle = String(title || 'SomaLux Book').replace(/[&<>"']/g, '');
+  const safeAuthor = String(author || 'SomaLux Library').replace(/[&<>"']/g, '');
+  return `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 840'%3E%3Crect width='600' height='840' fill='%231d5a45'/%3E%3Crect x='28' y='28' width='544' height='784' fill='none' stroke='%23ffffff' stroke-opacity='.22' stroke-width='3'/%3E%3Ctext x='300' y='350' text-anchor='middle' fill='%23e9fff7' font-family='Arial' font-size='46' font-weight='700'%3E${encodeURIComponent(safeTitle).slice(0, 120)}%3C/text%3E%3Ctext x='300' y='650' text-anchor='middle' fill='%23b9dacf' font-family='Arial' font-size='24'%3E${encodeURIComponent(safeAuthor).slice(0, 100)}%3C/text%3E%3C/svg%3E`;
 };

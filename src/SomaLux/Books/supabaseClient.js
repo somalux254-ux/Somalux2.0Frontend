@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
-const fallbackUrl = 'https://zmgigoggurfxkgtwjlvn.supabase.co';
-const fallbackKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InptZ2lnb2dndXJmeGtndHdqbHZuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg5NDQwMzEsImV4cCI6MjEwNDUyMDAzMX0.jusNUmBC-8dxOO8t71y-tRdyTKyX4rELHRn9e74kiDs';
+const fallbackUrl = 'https://qvlcgnegumsuibxuguat.supabase.co';
+const fallbackKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2bGNnbmVndW1zdWlieHVndWF0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIzMzM5NzMsImV4cCI6MjEwNzkwOTk3M30.-5xofuB4mOwCesNQOGTigaiD_gSv9SXAJ6EmE-vLdiw';
 
 const supabaseUrl = process.env.REACT_APP_SUPABASE_URL || fallbackUrl;
 const supabaseKey = process.env.REACT_APP_SUPABASE_ANON_KEY || fallbackKey;
@@ -21,4 +21,3 @@ export const supabase = createClient(String(supabaseUrl), String(supabaseKey), {
     keepAliveInterval: 60000, // 60 seconds
   },
 });
-

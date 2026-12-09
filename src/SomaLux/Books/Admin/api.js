@@ -1,10 +1,13 @@
 import { supabase } from '../supabaseClient';
 import { API_URL } from '../../../config';
 import { mergeBookCategories, isSyntheticCategoryId } from '../defaultBookCategories';
+import { indexedDBCache } from '../utils/indexedDBCache';
 
 const API_BASE = API_URL;
 const BOOKS_BUCKET = 'elib-books';
 const signedBookUrlCache = new Map();
+const signedCoverUrlCache = new Map();
+const coverRequestsInFlight = new Map();
 
 async function getValidAccessToken() {
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
@@ -29,12 +32,28 @@ export async function fetchCategories() {
   if (typeof localStorage !== 'undefined') {
     localStorage.removeItem('categories_cache_v2');
   }
-  const { data, error } = await supabase
-    .from('categories')
-    .select('id, name, description')
-    .order('name');
-  if (error) throw error;
-  return mergeBookCategories(data || []);
+  const pageSize = 500;
+  const rows = [];
+  let totalCount = null;
+  let from = 0;
+
+  while (totalCount === null || from < totalCount) {
+    const { data, error, count } = await supabase
+      .from('categories')
+      .select('id, name, description', { count: 'exact' })
+      .order('name')
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+
+    const page = data || [];
+    if (totalCount === null) totalCount = count ?? null;
+    if (!page.length) break;
+    rows.push(...page);
+    from += page.length;
+    if (totalCount === null && page.length < pageSize) break;
+  }
+
+  return mergeBookCategories(rows);
 }
 
 export async function updateCategory(id, values) {
@@ -261,14 +280,11 @@ export async function uploadFile(file) {
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(`Failed to upload file to bucket 'elib-books': ${error.error}`);
+      throw new Error(`Failed to upload book to GitHub: ${error.error}`);
     }
 
     const result = await response.json();
-    return { 
-      path: result.path, 
-      publicUrl: supabase.storage.from(BOOKS_BUCKET).getPublicUrl(result.path).data.publicUrl 
-    };
+    return { path: result.path, publicUrl: result.publicUrl };
   } catch (err) {
     throw err;
   }
@@ -309,7 +325,7 @@ export async function uploadCover(file) {
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(`Failed to upload cover to bucket 'elib-covers': ${error.error}`);
+      throw new Error(`Failed to upload cover to GitHub: ${error.error}`);
     }
 
     const result = await response.json();
@@ -443,8 +459,7 @@ export async function updateBook(id, { updates, newPdfFile, newCoverFile, oldFil
     const uploaded = await uploadFile(newPdfFile);
     patch.file_url = uploaded.path;
     if (oldFilePath) {
-      // best effort delete old file
-      await supabase.storage.from(BOOKS_BUCKET).remove([oldFilePath]).catch(() => {});
+      await deleteBookFile(oldFilePath).catch(() => {});
     }
   }
   if (newCoverFile) {
@@ -491,18 +506,37 @@ export async function deleteBook({ id, file_path }) {
       filesToDelete.push(bookData.cover_image_url);
     }
 
-    // Delete all files from storage
-    if (filesToDelete.length > 0) {
-      await supabase.storage
-        .from(BOOKS_BUCKET)
-        .remove(filesToDelete)
-        .catch((err) => {
-          // Don't throw - record is already deleted from DB
-        });
+    for (const file of filesToDelete) {
+      await deleteBookFile(file).catch(() => {});
     }
   } catch (err) {
     throw err;
   }
+}
+
+async function deleteBookFile(filePath) {
+  if (typeof filePath !== 'string' || !filePath) return;
+  const isGitHubFile = filePath.startsWith('github:') || filePath.startsWith('https://raw.githubusercontent.com/');
+
+  if (isGitHubFile) {
+    const accessToken = await getValidAccessToken();
+    if (!accessToken) throw new Error('Not authenticated');
+    const response = await fetch(`${getBackendOrigin()}/api/elib/books/file`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ filePath }),
+    });
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      throw new Error(result.error || `Failed to delete book file (${response.status})`);
+    }
+    return;
+  }
+
+  await supabase.storage.from(BOOKS_BUCKET).remove([filePath]);
 }
 
 export async function fetchStats() {
@@ -1877,5 +1911,50 @@ export async function fetchAllProfilesForVerify() {
     }));
   } catch (error) {
     throw error;
+  }
+}
+
+export async function getBookCoverUrl(bookId) {
+  if (!bookId) throw new Error('Book id is required');
+
+  const cached = signedCoverUrlCache.get(bookId);
+  if (cached && cached.expiresAt > Date.now()) return cached.url;
+
+  const inFlight = coverRequestsInFlight.get(bookId);
+  if (inFlight) return inFlight;
+
+  const request = (async () => {
+    const cachedBlob = await indexedDBCache.loadCover(bookId);
+    if (cachedBlob) {
+      const url = URL.createObjectURL(cachedBlob);
+      signedCoverUrlCache.set(bookId, { url, expiresAt: Date.now() + 24 * 60 * 60 * 1000 });
+      return url;
+    }
+
+    let accessToken = null;
+    try {
+      accessToken = await getValidAccessToken();
+    } catch (_) {}
+
+    const response = await fetch(`${getBackendOrigin()}/api/elib/books/${encodeURIComponent(bookId)}/cover`, {
+      cache: 'force-cache',
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+    });
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      throw new Error(result.error || 'Could not generate the book cover');
+    }
+    const blob = await response.blob();
+    await indexedDBCache.saveCover(bookId, blob);
+    const url = URL.createObjectURL(blob);
+    signedCoverUrlCache.set(bookId, { url, expiresAt: Date.now() + 24 * 60 * 60 * 1000 });
+    return url;
+  })();
+
+  coverRequestsInFlight.set(bookId, request);
+  try {
+    return await request;
+  } finally {
+    coverRequestsInFlight.delete(bookId);
   }
 }

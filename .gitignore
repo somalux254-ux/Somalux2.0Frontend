@@ -64,8 +64,5 @@ functions/
 storage/
 build/
 
-# dataconnect generated files
+# Dataconnect generated files
 .dataconnect
-
-# Local Netlify folder
-.netlify

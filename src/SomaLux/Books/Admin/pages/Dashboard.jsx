@@ -389,9 +389,9 @@ const Dashboard = () => {
                 <CardContent sx={{ padding: 1 }}>
                   <Typography variant="subtitle1" sx={{ color: '#e9edef', mb: 0.3, fontSize: '0.85rem' }}>Books Activity Trend</Typography>
                   <Divider sx={{ borderColor: '#202c33', mb: 0.5 }} />
-                  <Box sx={{ width: '100%', height: 280 }}>
+                  <Box sx={{ width: '100%', minWidth: 0, height: 280, minHeight: 280 }}>
                     {timeSeries && timeSeries.length > 0 ? (
-                      <ResponsiveContainer width="100%" height="100%">
+                      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                         <LineChart data={timeSeries} margin={{ top: 4, right: 8, left: -12, bottom: 0 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke="#202c33" />
                           <XAxis dataKey="month" stroke="#8696a0" tick={{ fontSize: 9 }} tickMargin={4} />
@@ -427,13 +427,13 @@ const Dashboard = () => {
                 <CardContent sx={{ padding: 1 }}>
                   <Typography variant="subtitle1" sx={{ color: '#e9edef', mb: 0.3, fontSize: '0.85rem' }}>Books Uploads per Month</Typography>
                   <Divider sx={{ borderColor: '#202c33', mb: 0.5 }} />
-                  <Box sx={{ width: '100%', height: 280, mb: 1 }}>
+                  <Box sx={{ width: '100%', minWidth: 0, height: 280, minHeight: 280, mb: 1 }}>
                     {safeMonthly.length === 0 ? (
                       <Box sx={{ color: '#8696a0', textAlign: 'center', pt: 4 }}>
                         No uploads yet
                       </Box>
                     ) : (
-                      <ResponsiveContainer width="100%" height="100%">
+                      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                         <BarChart data={safeMonthly} margin={{ top: 10, right: 16, left: -16, bottom: 0 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke="#202c33" />
                           <XAxis dataKey="month" stroke="#8696a0" tick={{ fontSize: 11 }} tickMargin={8} />
@@ -532,9 +532,9 @@ const Dashboard = () => {
                 <CardContent sx={{ padding: 1 }}>
                   <Typography variant="subtitle1" sx={{ color: '#e9edef', mb: 0.3, fontSize: '0.85rem' }}>Past Papers Activity Trend</Typography>
                   <Divider sx={{ borderColor: '#202c33', mb: 0.5 }} />
-                  <Box sx={{ width: '100%', height: 280 }}>
+                  <Box sx={{ width: '100%', minWidth: 0, height: 280, minHeight: 280 }}>
                     {pastPapersTimeSeries && pastPapersTimeSeries.length > 0 ? (
-                      <ResponsiveContainer width="100%" height="100%">
+                      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                         <LineChart data={pastPapersTimeSeries} margin={{ top: 4, right: 8, left: -12, bottom: 0 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke="#202c33" />
                           <XAxis dataKey="month" stroke="#8696a0" tick={{ fontSize: 9 }} tickMargin={4} />
@@ -569,13 +569,13 @@ const Dashboard = () => {
                 <CardContent sx={{ padding: 1 }}>
                   <Typography variant="subtitle1" sx={{ color: '#e9edef', mb: 0.3, fontSize: '0.85rem' }}>Past Papers per Month</Typography>
                   <Divider sx={{ borderColor: '#202c33', mb: 0.5 }} />
-                  <Box sx={{ width: '100%', height: 280, mb: 1 }}>
+                  <Box sx={{ width: '100%', minWidth: 0, height: 280, minHeight: 280, mb: 1 }}>
                     {monthsPastPapers.length === 0 ? (
                       <Box sx={{ color: '#8696a0', textAlign: 'center', pt: 4 }}>
                         No past papers yet
                       </Box>
                     ) : (
-                      <ResponsiveContainer width="100%" height="100%">
+                      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                         <BarChart data={monthsPastPapers} margin={{ top: 10, right: 16, left: -16, bottom: 0 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke="#202c33" />
                           <XAxis dataKey="month" stroke="#8696a0" tick={{ fontSize: 11 }} tickMargin={8} />

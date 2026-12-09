@@ -3,7 +3,7 @@ import { Routes, Route, NavLink, Navigate, useNavigate, useLocation, Link } from
 import { 
   FiBarChart2, FiBookOpen, FiUpload, FiFolder,
   FiSettings, FiUsers, FiChevronLeft, FiChevronRight,
-  FiRefreshCw, FiGrid, FiCheck, FiClock, FiDownload
+  FiRefreshCw, FiGrid, FiCheck, FiClock, FiDownload, FiHardDrive
 } from 'react-icons/fi';
 import { BiSpeaker } from 'react-icons/bi';
 
@@ -36,6 +36,7 @@ const Verify = React.lazy(() => import('./pages/Verify'));
 const UserDetails = React.lazy(() => import('./pages/UserDetails'));
 const UserSearchDetails = React.lazy(() => import('./pages/UserSearchDetails'));
 const SendEmails = React.lazy(() => import('./pages/SendEmails'));
+const GitHubFolderImport = React.lazy(() => import('./pages/GitHubFolderImport'));
 
 function preloadAdminRoute(pathname) {
   if (pathname === '/books/admin' || pathname === '/books/admin/') return import('./pages/Dashboard');
@@ -51,6 +52,7 @@ function preloadAdminRoute(pathname) {
   if (pathname.startsWith('/books/admin/users')) return import('./pages/Users');
   if (pathname.startsWith('/books/admin/verify')) return import('./pages/Verify');
   if (pathname.startsWith('/books/admin/settings')) return import('./pages/Settings');
+  if (pathname.startsWith('/books/admin/github-import')) return import('./pages/GitHubFolderImport');
   return null;
 }
 
@@ -125,7 +127,7 @@ export const BooksAdmin = () => {
     return () => popBackAction(handleNativeBack);
   }, [navigate]);
 
-  const ADMIN_EMAILS = ['campuslives254@gmail.com', 'paltechsomalux@gmail.com', 'eliblearning@gmail.com'];
+  const ADMIN_EMAILS = ['campuslives254@gmail.com', 'paltechsomalux@gmail.com', 'somalux254@gmail.com', 'eliblearning@gmail.com'];
   const userEmail = userProfile?.email || authUserEmail;
   const isAdmin = userProfile?.role === 'admin' || ADMIN_EMAILS.includes(userEmail);
   const isEditor = userProfile?.role === 'editor' || ADMIN_EMAILS.includes(userEmail);
@@ -158,6 +160,7 @@ export const BooksAdmin = () => {
       'auto-upload': 'Auto Upload',
       users: 'Users',
       settings: 'Settings',
+      'github-import': 'GitHub',
     };
 
     let currentPath = basePath;
@@ -284,6 +287,10 @@ export const BooksAdmin = () => {
                 <NavLink to="/books/admin/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
                   <FiSettings /> <span className="nav-label">Settings</span>
                 </NavLink>
+
+                <NavLink to="/books/admin/github-import" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                  <FiHardDrive /> <span className="nav-label">GitHub</span>
+                </NavLink>
               </>
             )}
           </nav>
@@ -322,6 +329,12 @@ export const BooksAdmin = () => {
           {isAdmin && (
             <NavLink to="/books/admin/verify" className={({ isActive }) => `bottom-item ${isActive ? 'active' : ''}`}>
               <FiCheck /> <span>Verify</span>
+            </NavLink>
+          )}
+
+          {isAdmin && (
+            <NavLink to="/books/admin/github-import" className={({ isActive }) => `bottom-item mobile-hidden-bottom-item ${isActive ? 'active' : ''}`}>
+              <FiHardDrive /> <span>GitHub</span>
             </NavLink>
           )}
 
@@ -446,6 +459,7 @@ export const BooksAdmin = () => {
                     <Route path="users/:id" element={<UserDetails />} />
                     <Route path="users/:id/search" element={<UserSearchDetails />} />
                     <Route path="settings" element={<Settings userProfile={userProfile} />} />
+                    <Route path="github-import" element={<GitHubFolderImport />} />
                   </>
                 )}
 

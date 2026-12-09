@@ -518,14 +518,8 @@ const fetchFromOpenLibrary = async (authorName) => {
  * Fetch from Gravatar (fallback)
  */
 const fetchFromGravatar = async (authorName) => {
-  try {
-    
-    // Gravatar requires an email address, so an author name is insufficient.
-    
-    return null;
-  } catch (error) {
-    return null;
-  }
+  // Gravatar requires an email address, so an author name is insufficient.
+  return null;
 };
 
 /**

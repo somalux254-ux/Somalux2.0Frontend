@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FiCheck, FiChevronDown, FiChevronLeft, FiChevronRight, FiFilter, FiSearch } from 'react-icons/fi';
-import { fetchBooks, fetchCategories, createCategory, deleteBook, updateBook } from '../api';
+import { fetchBooks, fetchCategories, createCategory, deleteBook, updateBook, getBookCoverUrl } from '../api';
 import { useAdminUI } from '../AdminUIContext';
 import { supabase } from '../../supabaseClient';
 import '../../BookPanel.css';
@@ -31,6 +31,37 @@ const highlightSearchText = (text, searchText) => {
   if (start === 0) return value;
   if (start < value.length) parts.push(value.slice(start));
   return parts;
+};
+
+const AdminBookCover = ({ row }) => {
+  const [source, setSource] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    getBookCoverUrl(row.id)
+      .then(url => {
+        if (active) setSource(url);
+      })
+      .catch(() => {
+        if (active) {
+          const existing = row.cover_url;
+          setSource(existing && !existing.includes('/covers/github-sync/') ? existing : null);
+        }
+      });
+    return () => { active = false; };
+  }, [row.id, row.cover_url]);
+
+  if (!source) {
+    return <span className="badge">Loading cover</span>;
+  }
+
+  return (
+    <img
+      src={source}
+      alt={`${row.title} cover`}
+      style={{ width: 44, height: 58, aspectRatio: '3 / 4', objectFit: 'cover', borderRadius: 4, display: 'block' }}
+    />
+  );
 };
 
 const CategoryDropdown = ({ value, options, onChange, ariaLabel, placeholder = 'Select category' }) => {
@@ -853,7 +884,7 @@ const Books = ({ userProfile }) => {
                     </td>
                   )}
                   <td className="admin-row-number">{idx + 1}</td>
-                  <td>{row.cover_url ? <img src={row.cover_url} alt="cover" style={{ width: 44, height: 58, aspectRatio: '3 / 4', objectFit: 'cover', borderRadius: 4, display: 'block' }} /> : <span className="badge">No cover</span>}</td>
+                  <td><AdminBookCover row={row} /></td>
                   <td className="book-title-column">
                     {editingId === row.id ? (
                       <textarea className={`input book-edit-textarea${expandedEditFields.has('title') ? ' is-expanded' : ''}`} rows={expandedEditFields.has('title') ? 2 : 1} value={editDraft.title} onKeyDown={(e) => expandEditFieldOnEnter('title', e)} onChange={(e) => setEditDraft({ ...editDraft, title: e.target.value })} />

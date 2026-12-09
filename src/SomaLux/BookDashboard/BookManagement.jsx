@@ -13,6 +13,7 @@ export const BookManagement = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [currentUserTier, setCurrentUserTier] = useState('basic');
   const tabSwipeStartRef = useRef(null);
+  const tabContentRef = useRef(null);
 
   // Determine active tab from URL path
   const getActiveTabFromPath = () => {
@@ -76,31 +77,66 @@ export const BookManagement = () => {
     navigate(`${basePath}${tabPath}`, { replace: false });
   };
 
-  const handleTabSwipeStart = (event) => {
-    if (!isBooksOrExamsPage || event.touches.length !== 1) {
+  useEffect(() => {
+    const content = tabContentRef.current;
+    if (!content || !isBooksOrExamsPage) return undefined;
+
+    const handlePointerDown = (event) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) {
+        tabSwipeStartRef.current = null;
+        return;
+      }
+      if (event.target.closest('input, textarea, select, button, a, [data-disable-tab-swipe]')) {
+        tabSwipeStartRef.current = null;
+        return;
+      }
+
+      tabSwipeStartRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        activeTab,
+        pointerId: event.pointerId,
+      };
+
+      try {
+        content.setPointerCapture(event.pointerId);
+      } catch (_) {
+        // Pointer capture may not be available in every embedded browser.
+      }
+    };
+
+    const handlePointerUp = (event) => {
+      const start = tabSwipeStartRef.current;
       tabSwipeStartRef.current = null;
-      return;
-    }
-    if (event.target.closest('input, textarea, select, button, a, [data-disable-tab-swipe]')) {
+      if (!start || start.pointerId !== event.pointerId) return;
+
+      const deltaX = event.clientX - start.x;
+      const deltaY = event.clientY - start.y;
+      if (Math.abs(deltaX) < 50 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
+
+      if (deltaX < 0) {
+        // Swipe left: move to the next tab, wrapping back to Books after Exams.
+        navigate(start.activeTab === 'books' ? '/BookManagement/pastpapers' : '/BookManagement', { replace: false });
+      } else {
+        // Swipe right: move to the previous tab, wrapping back to Exams after Books.
+        navigate(start.activeTab === 'pastpapers' ? '/BookManagement' : '/BookManagement/pastpapers', { replace: false });
+      }
+    };
+
+    const handlePointerCancel = () => {
       tabSwipeStartRef.current = null;
-      return;
-    }
-    const { clientX, clientY } = event.touches[0];
-    tabSwipeStartRef.current = { x: clientX, y: clientY };
-  };
+    };
 
-  const handleTabSwipeEnd = (event) => {
-    const start = tabSwipeStartRef.current;
-    tabSwipeStartRef.current = null;
-    if (!start || !event.changedTouches.length) return;
+    content.addEventListener('pointerdown', handlePointerDown, { passive: true });
+    content.addEventListener('pointerup', handlePointerUp, { passive: true });
+    content.addEventListener('pointercancel', handlePointerCancel, { passive: true });
 
-    const { clientX, clientY } = event.changedTouches[0];
-    const deltaX = clientX - start.x;
-    const deltaY = clientY - start.y;
-    if (Math.abs(deltaX) < 60 || Math.abs(deltaX) < Math.abs(deltaY) * 1.4) return;
-
-    navigateToTab(deltaX < 0 ? 'pastpapers' : 'books');
-  };
+    return () => {
+      content.removeEventListener('pointerdown', handlePointerDown);
+      content.removeEventListener('pointerup', handlePointerUp);
+      content.removeEventListener('pointercancel', handlePointerCancel);
+    };
+  }, [activeTab, isBooksOrExamsPage, navigate]);
 
   useEffect(() => {
     document.body.classList.add('book-page-no-scrollbar');
@@ -218,8 +254,7 @@ export const BookManagement = () => {
       <div
         className="file-converter-content-convert"
         data-active-tab={activeTab}
-        onTouchStart={handleTabSwipeStart}
-        onTouchEnd={handleTabSwipeEnd}
+        ref={tabContentRef}
       >
         {renderActiveComponent()}
       </div>

@@ -3,12 +3,13 @@
  */
 
 const DB_NAME = 'SomaLuxBooksDB';
-const DB_VERSION = 2;
+const DB_VERSION = 4;
 const STORES = {
   BOOKS: 'books',
   SEARCH: 'search_cache',
   TRENDING: 'trending',
-  USER_CACHE: 'user_cache'
+  USER_CACHE: 'user_cache',
+  COVERS: 'covers'
 };
 
 class IndexedDBCache {
@@ -37,6 +38,10 @@ class IndexedDBCache {
 
       request.onupgradeneeded = (event) => {
         const db = event.target.result;
+
+        if (event.oldVersion < 4 && db.objectStoreNames.contains(STORES.BOOKS)) {
+          db.deleteObjectStore(STORES.BOOKS);
+        }
 
         if (db.objectStoreNames.contains('categories')) {
           db.deleteObjectStore('categories');
@@ -94,6 +99,64 @@ class IndexedDBCache {
         tx.onerror = () => reject(tx.error);
       });
     } catch  {
+    }
+  }
+
+  async loadCover(bookId) {
+    try {
+      await this.isReady;
+      if (!this.db) return null;
+
+      const tx = this.db.transaction([STORES.COVERS], 'readonly');
+      const request = tx.objectStore(STORES.COVERS).get(String(bookId));
+
+      return await new Promise((resolve) => {
+        request.onsuccess = () => {
+          const cached = request.result;
+          if (cached?.blob && cached.expiresAt > Date.now()) {
+            resolve(cached.blob);
+            return;
+          }
+          if (cached) this.removeCover(bookId);
+          resolve(null);
+        };
+        request.onerror = () => resolve(null);
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async saveCover(bookId, blob, ttlHours = 24) {
+    try {
+      await this.isReady;
+      if (!this.db || !blob) return false;
+
+      const tx = this.db.transaction([STORES.COVERS], 'readwrite');
+      tx.objectStore(STORES.COVERS).put({
+        id: String(bookId),
+        blob,
+        timestamp: Date.now(),
+        expiresAt: Date.now() + ttlHours * 60 * 60 * 1000
+      });
+
+      return await new Promise((resolve) => {
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
+      });
+    } catch {
+      return false;
+    }
+  }
+
+  async removeCover(bookId) {
+    try {
+      await this.isReady;
+      if (!this.db) return;
+      const tx = this.db.transaction([STORES.COVERS], 'readwrite');
+      tx.objectStore(STORES.COVERS).delete(String(bookId));
+    } catch {
     }
   }
 

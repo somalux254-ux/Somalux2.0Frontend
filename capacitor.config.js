@@ -11,11 +11,16 @@ const config = {
         },
       }
     : {}),
+        CapacitorUpdater: {
+          autoUpdate: false,
+          appReadyTimeout: 20000,
+          autoDeleteFailed: true,
+          autoDeletePrevious: true,
+          resetWhenUpdate: true,
+          statsUrl: '',
+          httpsOnly: true,
+        },
   plugins: {
-    LiveUpdate: {
-      autoDeleteBundles: true,
-      readyTimeout: 10000,
-    },
     SplashScreen: {
       launchAutoHide: true,
     },

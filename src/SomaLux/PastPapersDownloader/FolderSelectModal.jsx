@@ -68,10 +68,6 @@ const FolderSelectModal = ({ isOpen, onClose, onFolderSelect, currentFolder }) =
       setLoading(true);
       setError('');
       
-      const folderPath = parentFolder === 'Downloads' 
-        ? `Downloads/${newFolderName.trim()}`
-        : `${parentFolder}/${newFolderName.trim()}`;
-      
       const response = await fetch(`${API_BASE}/api/elib/download-folders`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

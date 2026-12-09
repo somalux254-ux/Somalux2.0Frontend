@@ -15,7 +15,7 @@ import { captureOAuthTokensFromUrl, handleOAuthCallback } from './auth/oauthHand
 import { handleSubscriptionBack } from './SomaLux/Subscriptions/backNavigation';
 import { runBackAction } from './SomaLux/services/backNavigation';
 import { initializeTheme } from './theme';
-import { initializeLiveUpdate } from './liveUpdate';
+import { initializeOtaUpdates } from './ota';
 import './theme.css';
 // Remove old PWA workers so the website offers the native APK instead.
 if ('serviceWorker' in navigator) {
@@ -27,6 +27,7 @@ if ('serviceWorker' in navigator) {
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 
+initializeOtaUpdates();
 captureOAuthTokensFromUrl();
 prewarmGoogleSignIn();
 
@@ -38,7 +39,6 @@ const hydrateAuthSession = async () => {
 };
 
 hydrateAuthSession();
-void initializeLiveUpdate();
 const removeThemeListener = initializeTheme();
 
 const AppEntry = () => {
@@ -58,13 +58,9 @@ const AppEntry = () => {
         App.exitApp();
       }
     });
-    const appStateListener = App.addListener('appStateChange', ({ isActive }) => {
-      if (isActive) void initializeLiveUpdate();
-    });
 
     return () => {
       backButtonListener.then((listener) => listener.remove());
-      appStateListener.then((listener) => listener.remove());
     };
   }, []);
 

@@ -147,7 +147,7 @@ const SubscriptionModal = ({
         });
       }
 
-      alert(`✅ Demo Upgrade Successful!\n\nYou now have ${currentPlan.months} month${currentPlan.months > 1 ? 's' : ''} of premium access (Ksh ${currentPlan.priceKes})\n\nThis is a demo. In production, payment would be processed via M-Pesa.`);
+      alert(`✅ Demo Upgrade Successful!\n\nYou now have ${currentPlan.months} month${currentPlan.months > 1 ? 's' : ''} of premium access (Ksh ${currentPlan.priceKes})`);
 
       setAwaitingPayment(false);
       setCheckoutRequestId(null);

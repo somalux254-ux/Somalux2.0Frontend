@@ -13,8 +13,11 @@ Use separate repositories:
 
 - Frontend: `Somalux2.0Frontend`
 - Backend: `Somalux2.0Backend`
+- Books: create a public `SomaluxBooks` repository under `somalux254-ux` and initialize its `main` branch (for example, with a README).
 
 Keep secrets out of GitHub. Do not commit `.env` files, `node_modules`, or build output.
+
+Book PDFs and cover images uploaded through the app are stored in the books repository. The repository must be public because readers use its public raw-file URLs. Book metadata, authentication, and app activity still use Supabase. Only upload files you have permission to distribute; individual files are limited to 50 MB.
 
 ## 2. Deploy the Backend to Render
 
@@ -23,7 +26,7 @@ Create a Render **Web Service** connected to `Somalux2.0Backend`.
 ```text
 Branch: main
 Root Directory: leave blank
-Build Command: npm install
+Build Command: npm ci --omit=dev
 Start Command: npm start
 ```
 
@@ -37,20 +40,15 @@ Important variables include:
 SUPABASE_URL
 SUPABASE_ANON_KEY
 SUPABASE_SERVICE_ROLE_KEY
+GITHUB_BOOKS_OWNER=somalux254-ux
+GITHUB_BOOKS_REPO=SomaluxBooks
+GITHUB_BOOKS_BRANCH=main
+GITHUB_BOOKS_TOKEN
 AGORA_APP_ID
 AGORA_APP_CERTIFICATE
 GOOGLE_BOOKS_API_KEY
 GOOGLE_API_KEY
 GOOGLE_CSE_ID
-MPESA_CONSUMER_KEY
-MPESA_CONSUMER_SECRET
-MPESA_BUSINESS_SHORTCODE
-MPESA_PASSKEY
-MPESA_INITIATOR_NAME
-MPESA_INITIATOR_PASSWORD
-MPESA_SECURITY_CREDENTIAL
-MPESA_ENVIRONMENT
-MPESA_CALLBACK_URL
 EMAIL_HOST
 EMAIL_PORT
 EMAIL_USER
@@ -59,24 +57,24 @@ EMAIL_FROM
 ADMIN_EMAILS
 ```
 
+Create a fine-grained GitHub token restricted to the `SomaluxBooks` repository with **Contents: Read and write** permission. Set it as `GITHUB_BOOKS_TOKEN` in the backend's local environment and Render environment variables only. Never put this token in frontend configuration or commit it.
+
 Confirm the backend health URL returns JSON showing that the service is running.
 
-## 3. Deploy the Frontend to Netlify
+## 3. Deploy the Frontend
 
-Create a Netlify site connected to `Somalux2.0Frontend`.
+Build the frontend and publish the `build` directory with your static web host:
 
 ```text
-Branch: main
-Base directory: leave blank
 Build command: npm run build
 Publish directory: build
 ```
 
-Add these frontend environment variables:
+Add these frontend environment variables to the hosting provider:
 
 ```text
 REACT_APP_API_URL=https://somalux-backend-xfq9.onrender.com
-REACT_APP_SUPABASE_URL=https://agirxwnwpxpddaqylucg.supabase.co
+REACT_APP_SUPABASE_URL=https://qvlcgnegumsuibxuguat.supabase.co
 REACT_APP_SUPABASE_ANON_KEY=your_supabase_anon_key
 REACT_APP_GOOGLE_WEB_CLIENT_ID=your_web_oauth_client_id
 ```
@@ -85,54 +83,41 @@ Do not add `SUPABASE_SERVICE_ROLE_KEY` to the frontend.
 
 ## 4. Connect a Custom Domain
 
-The custom domain belongs to the frontend Static Site:
+Point the frontend custom domain, such as `somalux.co.ke`, to the static frontend deployment. Keep the backend on its Render URL or a separate API subdomain such as `api.somalux.co.ke`.
 
-```text
-https://somalux.co.ke
-https://www.somalux.co.ke
+The root website should display the frontend, while the backend health URL should display JSON.
+
+## 5. Build, install, and publish the Android APK
+
+Install GitHub CLI and authenticate it once:
+
+```powershell
+gh auth login
 ```
 
-Do not point the frontend domain to the backend. The backend should keep its Render URL, or use a separate API subdomain such as `api.somalux.co.ke`.
+Ensure a published GitHub Release already exists in `Somalux2.0Frontend`, and connect and authorize one Android device over ADB. If multiple devices are connected, select the target with `ANDROID_DEVICE_SERIAL`.
 
-In Netlify:
-
-1. Open the frontend site.
-2. Go to **Settings > Custom Domains**.
-3. Add `somalux.co.ke` and `www.somalux.co.ke`.
-4. Add the DNS records Netlify provides at your domain provider.
-5. Wait for **Verified** and **Certificate Issued**.
-
-The root website should display the frontend. The backend health URL should display JSON.
-
-## 5. Publish the Android APK
-
-Build the signed release APK:
+Run the full release flow:
 
 ```powershell
 npm run android:release
 ```
 
-The output is:
+The command checks access to the existing `Somalux` release in the `Somalux2.0Frontend` repository and verifies Android signing, builds the production frontend, syncs Capacitor, builds the signed release APK, installs it on the selected Android device, and replaces that release's `Somalux.apk` asset. It does not publish to the separate `Joblink` release. The APK output is:
 
 ```text
 android\app\build\outputs\apk\release\app-release.apk
 ```
 
-Create or edit a GitHub Release in `Somalux2.0Frontend`:
-
-1. Open the repository's **Releases** page.
-2. Create a tag such as `v1.0.0`, or edit the current release.
-3. Upload the release APK.
-4. Rename the uploaded file exactly to `somalux.apk`.
-5. Publish or update the release.
-
-The frontend download prompt uses:
+The SomaLux GitHub Release page is:
 
 ```text
-https://github.com/somalux254-ux/Somalux2.0Frontend/releases/latest/download/somalux.apk
+https://github.com/somalux254-ux/Somalux2.0Frontend/releases/tag/Somalux
 ```
 
-Users download the APK, open it, and confirm installation. Android may require permission for the browser to install unknown apps.
+The release APK asset is named `Somalux.apk`; its direct download URL is `https://github.com/somalux254-ux/Somalux2.0Frontend/releases/download/Somalux/Somalux.apk`.
+
+The release process requires the SomaLux signing files in `android\keystore.properties` and `android\app\somalux-release.jks`. Keep both files private and never commit the keystore or its passwords.
 
 ## 6. Google Sign-In Certificates
 
@@ -162,39 +147,23 @@ $git = "C:\Program Files\Git\cmd\git.exe"
 & $git push
 ```
 
-Netlify redeploys the frontend from the pushed `main` branch.
-
-The production Android APK also checks the frontend deployment for OTA updates when it opens. The frontend build publishes `ota/latest.json` and `ota/live-update.zip` on Netlify. Do not remove these files from the publish directory. An OTA update is applied the next time the app launches after the download completes. Native Android changes still require a new APK.
-
 For an updated APK:
 
 ```powershell
 npm run android:release
 ```
 
-Upload the new APK to the GitHub Release, replacing `somalux.apk`.
+Run `npm run android:release` to replace `Somalux.apk` on the `Somalux` GitHub Release.
 
 For debug live reload:
 
 ```powershell
-npm run android:debug-live
+npm start
 ```
 
-Stop any old React server first so it does not reuse stale environment variables.
+This restarts the SomaLux backend on port 5000 and React frontend on port 3000, then syncs and rebuilds the Android debug APK, installs it on the connected device, and relaunches the app. Stop any other application currently using ports 3000 or 5000 first.
 
 ## 8. Troubleshooting
-
-### Netlify says the base directory does not exist
-
-The frontend repository was pushed with its contents at the repository root. Leave Netlify's Base directory blank.
-
-### The website shows backend JSON
-
-The custom domain is attached to the backend. Move it to the Netlify frontend site.
-
-### The website shows a 404 after refreshing a route
-
-The included `netlify.toml` configures the rewrite to `/index.html`.
 
 ### Google sign-in fails in release but works in debug
 

@@ -416,6 +416,11 @@ body:has(.book-management) {
   overflow-y: hidden;
 }
 
+#root:has(.empty-stateBKP),
+#root:has(.empty-statepast) {
+  overflow-y: hidden;
+}
+
 @media (max-width: 768px) {
   .book-management .file-converter-content-convert[data-active-tab="pastpapers"] {
     min-height: calc(100dvh - var(--library-tabs-top) - var(--library-tabs-height) - var(--library-content-gap));
@@ -555,7 +560,7 @@ html:has(.book-management) body {
 
   .file-converter-content-convert {
     /* Ensure touch events work properly */
-    touch-action: pan-y;
+    touch-action: pan-x pan-y;
   }
 }
 
@@ -637,7 +642,7 @@ html:has(.book-management) body {
 
   /* Ensure swipe is the primary interaction method */
   .file-converter-content-convert {
-    touch-action: pan-y;
+    touch-action: pan-x pan-y;
     /* Prevent bounce effect on iOS */
     overscroll-behavior: contain;
   }
