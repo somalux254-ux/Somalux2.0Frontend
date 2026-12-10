@@ -1,17 +1,16 @@
 // SomaLux.js
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { HashRouter as Router, Route, Routes, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { FeatureFlagsProvider } from "./context/FeatureFlagsContext";
-import UserUploadPage from "./SomaLux/User/UserProfile/UserUploadPage";
-import { BookManagement } from "./SomaLux/BookDashboard/BookManagement";
-import { ProfilePage } from "./SomaLux/BookDashboard/Profile";
-import { BooksAdmin } from "./SomaLux/Books/Admin/BooksAdmin";
-import SettingsPage from './SomaLux/Settings/SettingsPage';
-import { NotificationProvider } from './SomaLux/contexts/NotificationContext';
-import { ReaderAudioProvider } from './SomaLux/contexts/ReaderAudioContext';
-import { supabase } from './SomaLux/Books/supabaseClient';
+import { FeatureFlagsProvider } from "./Somalux/Services/FeatureFlagsContext";
+import { BookManagement } from "./Somalux/Home/Home";
+import { ProfilePage } from "./Somalux/UserProfile/Profile";
+import { BooksAdmin } from "./Somalux/Admin/BooksAdmin";
+import SettingsPage from './Somalux/Settings/SettingsPage';
+import { NotificationProvider } from './Somalux/Services/NotificationContext';
+import { ReaderAudioProvider } from './Somalux/Services/ReaderAudioContext';
+import { supabase } from './Somalux/Books/supabaseClient';
 import { signOutCompletely } from './auth/sessionManager';
-import { EmailSender } from "./SomaLux/Admin/EmailSender";
+import { EmailSender } from "./Somalux/Admin/EmailSender";
 
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -51,8 +50,6 @@ function SomaLuxRoutes() {
         <StartupRouteGuard>
             <Routes location={backgroundLocation || location}>
                 <Route path="/" element={<Navigate to="/BookManagement" replace />} />
-                <Route path="/user/upload" element={<UserUploadPage />} />
-                <Route path="/user/upload/:tabType" element={<UserUploadPage />} />
                 <Route path="/BookManagement" element={<BookManagement />} />
                 <Route path="/BookManagement/:tab" element={<BookManagement />} />
                 <Route path="/profile" element={<ProfilePage />} />

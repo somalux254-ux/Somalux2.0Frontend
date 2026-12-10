@@ -4,10 +4,10 @@ import { FiX } from 'react-icons/fi';
 import { FcGoogle } from 'react-icons/fc';
 import { Capacitor } from '@capacitor/core';
 import { GoogleSignIn } from '@capawesome/capacitor-google-sign-in';
-import { supabase } from '../SomaLux/Books/supabaseClient';
-import { AgreementTab } from '../SomaLux/Settings/tabs/UserAgreement';
-import PrivacyPolicyPage from '../SomaLux/Settings/PrivacyPolicyPage';
-import { popBackAction, pushBackAction } from '../SomaLux/services/backNavigation';
+import { supabase } from '../Somalux/Books/supabaseClient';
+import { AgreementTab } from '../Somalux/Settings/tabs/UserAgreement';
+import PrivacyPolicyPage from '../Somalux/Settings/tabs/PrivacyPolicyPage';
+import { popBackAction, pushBackAction } from '../Somalux/Services/backNavigation';
 import './AuthModal.css';
 
 let googleSignInInitialization = null;
@@ -169,7 +169,6 @@ export const AuthModal = ({ isOpen, onClose, onSuccess, action = 'action' }) => 
               <div className="auth-branding">
                 <img className="auth-logo" src="/Som152.png" alt="Somalux reader" />
                 <p className="auth-brand-name">Somalux</p>
-                <p className="auth-tagline">Realize your dreams.</p>
               </div>
 
               <div className="auth-actions">

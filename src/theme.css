@@ -46,7 +46,6 @@ table {
 }
 
 /* Full-screen feature pages size to the visible viewport, including mobile browser chrome. */
-.settings-stp-page-container,
 .settings-user-agreement-page,
 .settings-privacy-policy-page,
 .settings-usage-policy-page,
@@ -60,7 +59,6 @@ table {
   max-height: 100dvh !important;
 }
 
-.settings-stp-page-container,
 .settings-user-agreement-page,
 .settings-privacy-policy-page,
 .settings-usage-policy-page,
@@ -238,7 +236,6 @@ table {
 
 [data-theme="light"] .book-management .tool-button-convert.active-convert {
   color: #008f3d !important;
-  border-bottom-color: #008f3d !important;
 }
 
 [data-theme="light"] .book-management .file-converter-content-convert,

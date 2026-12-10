@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "../SomaLux/Books/supabaseClient";
+import { supabase } from "../Somalux/Books/supabaseClient";
 import { signOutCompletely } from "./sessionManager";
 import { AuthModal } from "./AuthModal";
 import "./AuthModals.css"; // Import this CSS file

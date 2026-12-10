@@ -1,0 +1,374 @@
+.github-folder-import {
+  width: min(100%, 920px);
+  margin: 0 auto;
+  color: #e8edf0;
+}
+
+.github-folder-import__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 8px 0 22px;
+  border-bottom: none;
+}
+
+.github-folder-import__header h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 650;
+}
+
+.github-folder-import__header p {
+  margin: 7px 0 0;
+  color: #9eacb4;
+  font-size: 14px;
+}
+
+.github-folder-import__header > svg {
+  width: 26px;
+  height: 26px;
+  color: #58c5a5;
+}
+
+.github-folder-import__form {
+  display: grid;
+  gap: 20px;
+  padding: 24px 0;
+}
+
+.github-folder-import__field {
+  display: grid;
+  gap: 9px;
+  color: #dce5e9;
+  font-size: 14px;
+}
+
+.github-folder-import__label {
+  color: #aebcc3;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.github-folder-import__file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.github-folder-import__text-input,
+.github-folder-import__button {
+  min-height: 44px;
+  border: 1px solid rgba(164, 185, 196, 0.28);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.github-folder-import__text-input {
+  width: 100%;
+  padding: 0 12px;
+  color: #f0f4f6;
+  background: #10191e;
+}
+
+.github-folder-import__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 15px;
+  color: #e8edf0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.github-folder-import__button svg {
+  flex: 0 0 auto;
+}
+
+.github-folder-import__button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.github-folder-import__button--secondary {
+  justify-content: flex-start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.github-folder-import__button--primary {
+  border-color: #1d9a77;
+  color: #fff;
+  background: #147c65;
+}
+
+.github-folder-import__button--primary:hover:not(:disabled) {
+  background: #168b70;
+}
+
+.github-folder-import__button--quiet {
+  border-color: transparent;
+  color: #b7c3c9;
+}
+
+.github-folder-import__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px 24px;
+  padding: 12px 0;
+  border-top: 1px solid rgba(164, 185, 196, 0.14);
+  border-bottom: 1px solid rgba(164, 185, 196, 0.14);
+  color: #c4d0d5;
+  font-size: 13px;
+}
+
+.github-folder-import__queue {
+  display: grid;
+  border-top: 1px solid rgba(164, 185, 196, 0.14);
+}
+
+.github-folder-import__queue-item {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 4px;
+  border-bottom: 1px solid rgba(164, 185, 196, 0.14);
+  color: #c4d0d5;
+  font-size: 13px;
+}
+
+.github-folder-import__queue-item > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.github-folder-import__queue-item > button {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  color: #b7c3c9;
+  background: transparent;
+  cursor: pointer;
+}
+
+.github-folder-import__queue-item > button:hover:not(:disabled) {
+  color: #fff;
+  background: rgba(164, 185, 196, 0.12);
+}
+
+.github-folder-import__queue-item > button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.github-folder-import__queue-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  color: #9eacb4;
+  font-size: 12px;
+}
+
+.github-folder-import__queue-pagination .github-folder-import__button {
+  min-height: 32px;
+  padding: 0 8px;
+}
+
+.github-folder-import__rights {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #bcc9ce;
+  font-size: 13px;
+}
+
+.github-folder-import__rights input {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  flex: 0 0 18px;
+  place-content: center;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  border: 1px solid #87979e;
+  border-radius: 2px;
+  background: #10191e;
+  cursor: pointer;
+}
+
+.github-folder-import__rights input:checked {
+  border-color: #19866d;
+  background: #19866d;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12l4 4L19 6' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 13px 13px;
+}
+
+.github-folder-import .github-folder-import__rights input[type="checkbox"]:checked::after {
+  display: none !important;
+  content: none !important;
+}
+
+.github-folder-import__rights input:focus-visible {
+  outline: 2px solid #71d7b6;
+  outline-offset: 2px;
+}
+
+.github-folder-import__progress-wrap {
+  display: grid;
+  gap: 9px;
+}
+
+.github-folder-import__progress-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: #c7d2d7;
+  font-size: 13px;
+}
+
+.github-folder-import__steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.github-folder-import__step {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  color: #87979e;
+  font-size: 11px;
+}
+
+.github-folder-import__step:not(:last-child)::after {
+  height: 1px;
+  flex: 1;
+  margin: 0 4px;
+  content: '';
+  background: rgba(164, 185, 196, 0.24);
+}
+
+.github-folder-import__step--current {
+  color: #e9edef;
+}
+
+.github-folder-import__step--complete {
+  color: #65d8b2;
+}
+
+.github-folder-import__step-number {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  place-items: center;
+  border: 1px solid rgba(164, 185, 196, 0.4);
+  border-radius: 50%;
+  color: inherit;
+  font-size: 10px;
+}
+
+.github-folder-import__step--current .github-folder-import__step-number {
+  border-color: #36b28c;
+  background: rgba(54, 178, 140, 0.14);
+}
+
+.github-folder-import__step--complete .github-folder-import__step-number {
+  border-color: #36b28c;
+  background: #36b28c;
+  color: #071a15;
+}
+
+.github-folder-import__progress-track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(164, 185, 196, 0.16);
+}
+
+.github-folder-import__progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: #36b28c;
+  transition: width 180ms linear;
+}
+
+.github-folder-import__progress-track::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(33.333% - 2px),
+    rgba(11, 18, 22, 0.85) calc(33.333% - 2px) 33.333%
+  );
+}
+
+.github-folder-import__notice,
+.github-folder-import__error {
+  margin: 0;
+  color: #f1c979;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.github-folder-import__error {
+  color: #ff9a8b;
+}
+
+.github-folder-import__success {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #65d8b2;
+  text-decoration: none;
+}
+
+.github-folder-import__success:hover {
+  text-decoration: underline;
+}
+
+.github-folder-import__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+@media (max-width: 640px) {
+  .github-folder-import__header h1 {
+    font-size: 20px;
+  }
+
+  .github-folder-import__summary {
+    gap: 8px 14px;
+  }
+
+  .github-folder-import__actions > button {
+    width: 100%;
+  }
+}
