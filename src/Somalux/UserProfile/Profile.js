@@ -343,16 +343,10 @@ export const Profile = ({ user: propUser = null, pendingSubmissions = 0 }) => {
   useEffect(() => {
     const fetchUserTier = async () => {
       try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) {
-          setCurrentUserTier('basic');
-          return;
-        }
-
         const { data: profile, error } = await supabase
           .from('profiles')
           .select('subscription_tier')
-          .eq('id', user.id)
+          .eq('id', authUser.id)
           .single();
 
         if (error) {
@@ -812,13 +806,15 @@ export const ProfilePage = () => {
             <div className="profile-page-identity">
               <h1>{displayedName}</h1>
               <p>{displayedEmail}</p>
-              <button
-                className={`profile-page-auth-button${authUser ? ' profile-page-auth-button--signout' : ' profile-page-auth-button--login'}`}
-                type="button"
-                onClick={() => authUser ? setShowSignOutModal(true) : setShowAuthModal(true)}
-              >
-                {authUser ? 'Log out' : 'Login'}
-              </button>
+              {!authUser && (
+                <button
+                  className="profile-page-auth-button profile-page-auth-button--login"
+                  type="button"
+                  onClick={() => setShowAuthModal(true)}
+                >
+                  Login
+                </button>
+              )}
             </div>
           </div>
           <button

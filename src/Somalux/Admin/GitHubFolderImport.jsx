@@ -6,6 +6,7 @@ import {
   finalizeFolderImport,
   getFolderImportAccounts,
   getFolderImportSession,
+  updateFolderImportSession,
   uploadFolderImportFile,
 } from './githubFolderImportApi';
 import './GitHubFolderImport.css';
@@ -48,6 +49,7 @@ const GitHubFolderImport = () => {
   const [repoName, setRepoName] = useState('');
   const [hasRights, setHasRights] = useState(true);
   const [sessionId, setSessionId] = useState('');
+  const [repositoryCreated, setRepositoryCreated] = useState(false);
   const [uploadState, setUploadState] = useState('idle');
   const [completedFiles, setCompletedFiles] = useState(0);
   const [progressBytes, setProgressBytes] = useState(0);
@@ -107,6 +109,7 @@ const GitHubFolderImport = () => {
     setFolderName(rootName);
     setRepoName(repoNameForFolder);
     setSessionId('');
+    setRepositoryCreated(false);
     uploadedPathsRef.current = new Set();
     setCompletedFiles(0);
     setProgressBytes(0);
@@ -123,11 +126,13 @@ const GitHubFolderImport = () => {
       const status = await getFolderImportSession(id);
       if (status.status === 'complete') {
         setRepoUrl(status.repoUrl || '');
+        setRepositoryCreated(Boolean(status.repoCreated));
         setUploadState(markComplete ? 'complete' : 'finalizing');
         setProgressBytes(folderBytes);
         return status;
       }
       if (status.status === 'ready') {
+        setRepositoryCreated(Boolean(status.repoCreated));
         setUploadState('ready');
         setError(status.error || 'Repository creation or push failed.');
         return;
@@ -142,11 +147,22 @@ const GitHubFolderImport = () => {
     if (!sessionId) return;
     setError('');
     try {
+      if (!repositoryCreated) {
+        await updateFolderImportSession(sessionId, { repoName });
+      }
       await finishRepository(sessionId, totalBytes);
     } catch (finalizeError) {
       setError(finalizeError.message || 'Repository finalization failed.');
       setUploadState('ready');
     }
+  };
+
+  const handleRepoNameChange = event => {
+    const nextRepoName = event.target.value;
+    setRepoName(nextRepoName);
+    setFolderQueue(current => current.map(folder => (
+      folder.folderName === folderName ? { ...folder, repoName: nextRepoName } : folder
+    )));
   };
 
   const startUpload = async () => {
@@ -225,6 +241,7 @@ const GitHubFolderImport = () => {
     setFolderName('');
     setRepoName('');
     setSessionId('');
+    setRepositoryCreated(false);
     setUploadState('idle');
     setProgressBytes(0);
     setCompletedFiles(0);
@@ -322,8 +339,9 @@ const GitHubFolderImport = () => {
             id="github-folder-repo-name"
             className="github-folder-import__text-input"
             value={repoName}
-            readOnly
-            aria-readonly="true"
+            onChange={handleRepoNameChange}
+            maxLength={100}
+            disabled={isBusy || Boolean(sessionId && uploadState !== 'ready') || repositoryCreated}
           />
         </label>
 
@@ -387,7 +405,7 @@ const GitHubFolderImport = () => {
         <div className="github-folder-import__actions">
           {uploadState === 'ready' && sessionId ? (
             <button type="button" className="github-folder-import__button github-folder-import__button--primary" onClick={retryFinalize}>
-              <FiUpload aria-hidden="true" /> Retry repository creation
+              <FiUpload aria-hidden="true" /> {repositoryCreated ? 'Retry file upload' : 'Retry repository creation'}
             </button>
           ) : uploadState === 'complete' ? (
             <button type="button" className="github-folder-import__button github-folder_import__button--primary" onClick={cancelUpload}>

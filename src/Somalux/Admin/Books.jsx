@@ -247,7 +247,7 @@ const Books = ({ userProfile }) => {
     })();
 
     return () => { active = false; };
-  }, [userProfile?.id, isAdmin, showToast]);
+  }, [userProfile, isAdmin, showToast]);
 
   useEffect(() => {
     const closeFilterMenu = (event) => {

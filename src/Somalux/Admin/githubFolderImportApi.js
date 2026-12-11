@@ -113,6 +113,10 @@ export function finalizeFolderImport(sessionId) {
   return request(`/sessions/${encodeURIComponent(sessionId)}/finalize`, { method: 'POST', body: {} });
 }
 
+export function updateFolderImportSession(sessionId, values) {
+  return request(`/sessions/${encodeURIComponent(sessionId)}`, { method: 'PATCH', body: values });
+}
+
 export function getFolderImportSession(sessionId) {
   return request(`/sessions/${encodeURIComponent(sessionId)}`);
 }

@@ -1,14 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState, Suspense } from 'react';
 import { Document, Page } from 'react-pdf';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FiChevronLeft, FiChevronDown, FiCheck, FiFileText, FiX, FiBook, FiUpload } from 'react-icons/fi';
+import { FiChevronLeft, FiChevronDown, FiCheck, FiFileText, FiX, FiBook } from 'react-icons/fi';
 import { FaSearch } from 'react-icons/fa';
 import { supabase } from '../Books/supabaseClient';
 import {
   fetchPastPapers,
   subscribeToPastPapers,
-  getFaculties,
-  createPastPaperSubmission,
   getPastPaperSignedUrl
 } from './pastPapersApi';
 import { fetchUniversities } from '../Admin/campusApi';
@@ -51,7 +49,6 @@ const formatName = (name) => String(name || '')
 export const PaperPanel = () => {
   const [papers, setPapers] = useState([]);
   const [universities, setUniversities] = useState([]);
-  const [faculties, setFaculties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [universityLoading, setUniversityLoading] = useState(false);
   const [error, setError] = useState('');
@@ -231,7 +228,6 @@ export const PaperPanel = () => {
 
   useEffect(() => {
     loadUniversities();
-    getFaculties().then(setFaculties).catch(() => setFaculties([]));
   }, [loadUniversities]);
 
   useEffect(() => {

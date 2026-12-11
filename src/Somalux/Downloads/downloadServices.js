@@ -449,4 +449,6 @@ export const bookDownloadService = {
   getTopDownloadedBooks
 };
 
-export default { ...downloadLimitService, ...bookDownloadService };
+const downloadService = { ...downloadLimitService, ...bookDownloadService };
+
+export default downloadService;

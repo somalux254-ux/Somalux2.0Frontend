@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { createBookSubmission, createBook } from './api';
 import { fetchCategories } from '../Category/categoryApi';
 import { createPastPaper, createPastPaperSubmission, getUniversitiesForDropdown, getFacultiesByUniversity, getUnitNamesByUniversityAndFaculty, getYearsByUniversityFacultyAndUnitName, checkDuplicatePastPaper } from '../PastPapers/pastPapersApi';
@@ -73,7 +72,6 @@ const Upload = ({ userProfile, initialTab = 'books' }) => {
   }, []);
 
   const [activeTab, setActiveTab] = useState(initialTab); // 'books', 'pastpapers'
-  const navigate = useNavigate();
   const { showToast } = useAdminUI();
 
   // Update active tab when initialTab prop changes

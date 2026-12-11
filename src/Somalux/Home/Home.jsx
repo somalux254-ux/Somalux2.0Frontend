@@ -117,16 +117,8 @@ const useCurrentUserTier = () => {
   useEffect(() => {
     let isMounted = true;
 
-    const fetchUserTier = async () => {
+    const fetchUserTier = async (user) => {
       try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!isMounted) return;
-
-        if (!user) {
-          setCurrentUserTier('basic');
-          return;
-        }
-
         const { data: profile, error } = await supabase
           .from('profiles')
           .select('subscription_tier')
@@ -144,14 +136,18 @@ const useCurrentUserTier = () => {
       }
     };
 
-    fetchUserTier();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!isMounted) return;
-      if (session?.user) {
-        fetchUserTier();
-      } else {
+
+      if (!session?.user) {
         setCurrentUserTier('basic');
+        return;
       }
+
+      if (event === 'TOKEN_REFRESHED') return;
+      queueMicrotask(() => {
+        if (isMounted) fetchUserTier(session.user);
+      });
     });
 
     return () => {

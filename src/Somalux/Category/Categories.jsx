@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiEdit2, FiFolder, FiGithub, FiSearch, FiTrash2 } from 'react-icons/fi';
 import { useAdminUI } from '../Admin/AdminUIContext';
 import { supabase } from '../Books/supabaseClient';
@@ -24,7 +24,7 @@ const Categories = () => {
   const [page, setPage] = useState(1);
   const autoSyncStartedRef = useRef(false);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setLoadError('');
     try {
@@ -44,9 +44,9 @@ const Categories = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const syncFromGitHub = async ({ forceRefresh = false } = {}) => {
+  const syncFromGitHub = useCallback(async ({ forceRefresh = false } = {}) => {
     setSyncingGitHub(true);
     try {
       const result = await syncGitHubBooks({ forceRefresh, onProgress: setSyncProgress });
@@ -67,7 +67,7 @@ const Categories = () => {
       setSyncingGitHub(false);
       setSyncProgress(null);
     }
-  };
+  }, [load, showToast]);
 
   const syncProgressLabel = syncProgress?.phase === 'Importing books'
     ? `Importing ${syncProgress.processedBooks || 0} / ${syncProgress.candidateBooks || 0} books (${syncProgress.importedBooks || 0} added)`
@@ -80,7 +80,7 @@ const Categories = () => {
     if (autoSyncStartedRef.current) return;
     autoSyncStartedRef.current = true;
     syncFromGitHub();
-  }, []);
+  }, [load, syncFromGitHub]);
 
   const filteredRows = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
