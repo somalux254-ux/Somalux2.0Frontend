@@ -61,6 +61,16 @@ function runLogged(command, args, name, options = {}) {
   return { stdout: result.stdout || '', stderr: result.stderr || '', stdoutPath };
 }
 
+function runInTerminal(command, args, name, options = {}) {
+  const result = spawnSync(command, args, {
+    cwd: options.cwd || projectRoot,
+    env: options.env || process.env,
+    stdio: 'inherit',
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(`${name} failed with exit code ${result.status ?? 'unknown'}.`);
+}
+
 function isJava21OrNewer(home) {
   if (!home) return false;
   const java = path.join(home, 'bin', 'java');
@@ -158,9 +168,7 @@ try {
   }
 
   console.log(`\n${paint(c.green, 'Checking and publishing frontend/backend source changes...')}`);
-  const sourcePublish = runLogged(process.execPath, [sourcePublisher], 'source-publish', { env: process.env });
-  if (sourcePublish.stdout) process.stdout.write(sourcePublish.stdout);
-  if (sourcePublish.stderr) process.stderr.write(sourcePublish.stderr);
+  runInTerminal(process.execPath, [sourcePublisher], 'source-publish', { env: process.env });
 
   console.log(`\n${paint(c.green, 'Syncing the Capacitor Android project...')}`);
   runLogged(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['cap', 'sync', 'android'], 'capacitor-sync', { env: buildEnv });
