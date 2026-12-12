@@ -284,9 +284,10 @@ try {
       if (!repository.ahead) continue;
       report('info', `Pushing ${repository.ahead} commit(s) to main...`, 2);
       runGit(repository, ['push', 'origin', 'main']);
-      report('aqua', 'Pushed to main.', 2);
+      const repositoryName = `${repository.name[0].toUpperCase()}${repository.name.slice(1).toLowerCase()}`;
+      report('aqua', `${repositoryName} Pushed`, 2);
     }
-    report('success', 'Frontend and backend source publishing complete.');
+    report('aqua', 'Frontend and backend source publishing complete.');
   }
 } catch (error) {
   report('error', `Source publishing failed: ${error.message}`);
