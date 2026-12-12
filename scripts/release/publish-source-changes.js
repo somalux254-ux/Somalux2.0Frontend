@@ -69,8 +69,8 @@ function report(level, message, indent = 0, events = null) {
     events.push({ type: 'report', level, message, indent });
     return;
   }
-  const markers = { info: '🔄', plain: '', success: '✅', warning: '!', error: '✗' };
-  const colorByLevel = { info: 'white', plain: 'white', success: 'green', warning: 'yellow', error: 'red' };
+  const markers = { info: '🔄', plain: '', aqua: '', success: '✅', warning: '!', error: '✗' };
+  const colorByLevel = { info: 'white', plain: 'white', aqua: 'aqua', success: 'green', warning: 'yellow', error: 'red' };
   const marker = markers[level];
   const prefix = `${' '.repeat(indent)}${marker ? `${marker} ` : ''}`;
   const reportedColumns = Number(process.stdout.columns) || 80;
@@ -176,10 +176,7 @@ function assertNoSecrets(repository, paths) {
 function validateBackendJavaScript(repository, paths, events) {
   if (repository.name !== 'backend') return;
   const scripts = paths.filter(filePath => /\.(?:cjs|js|mjs)$/i.test(filePath));
-  if (!scripts.length) {
-    report('success', 'No changed JavaScript files need syntax checks.', 4, events);
-    return;
-  }
+  if (!scripts.length) return;
   report('info', `Checking syntax for ${scripts.length} changed JavaScript file(s)...`, 4, events);
   for (const script of scripts) {
     const absolutePath = path.join(repository.directory, script);
@@ -247,7 +244,7 @@ function prepareRepository(repository, events) {
   }
 
   if (stagedPaths.length && !checkOnly) {
-    report('info', `${stagedPaths.length} file(s) staged to commit.`, 2, events);
+    report('plain', `${stagedPaths.length} file(s) staged to commit.`, 2, events);
   }
   return { ...repository, ahead, stagedPaths, destination, events };
 }
@@ -287,7 +284,7 @@ try {
       if (!repository.ahead) continue;
       report('info', `Pushing ${repository.ahead} commit(s) to main...`, 2);
       runGit(repository, ['push', 'origin', 'main']);
-      report('plain', 'PUSHED to main.', 2);
+      report('aqua', 'Pushed to main.', 2);
     }
     report('success', 'Frontend and backend source publishing complete.');
   }
