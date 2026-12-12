@@ -69,7 +69,7 @@ function report(level, message, indent = 0, events = null) {
     events.push({ type: 'report', level, message, indent });
     return;
   }
-  const markers = { info: '›', neutral: '›', success: '✅', warning: '!', error: '✗' };
+  const markers = { info: '🔄', neutral: '🔄', success: '✅', warning: '!', error: '✗' };
   const colorByLevel = { info: 'white', neutral: 'white', success: 'green', warning: 'yellow', error: 'red' };
   const prefix = `${' '.repeat(indent)}${markers[level]} `;
   const reportedColumns = Number(process.stdout.columns) || 80;
