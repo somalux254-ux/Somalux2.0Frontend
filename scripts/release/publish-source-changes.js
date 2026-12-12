@@ -228,9 +228,9 @@ function prepareRepository(repository, events) {
   const paths = changedPaths(repository);
   const diffSummary = runGit(repository, ['diff', '--shortstat', 'origin/main']).trim();
   if (diffSummary) {
-    report('success', diffSummary, 2, events);
+    report('plain', diffSummary, 2, events);
   } else if (paths.length) {
-    report('success', `Found ${paths.length} changed file(s).`, 2, events);
+    report('plain', `Found ${paths.length} changed file(s).`, 2, events);
   } else {
     report('info', 'No file changes found.', 2, events);
   }
