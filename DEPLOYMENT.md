@@ -107,10 +107,12 @@ Ensure a published GitHub Release already exists in `Somalux2.0Frontend`, and co
 Run the full release flow:
 
 ```powershell
-npm run android:release
+npm run release
 ```
 
-The command checks access to the existing `Somalux` release in the `Somalux2.0Frontend` repository and verifies Android signing, builds the production frontend, syncs Capacitor, builds the signed release APK, installs it on the selected Android device, and replaces that release's `Somalux.apk` asset. It does not publish to the separate `Joblink` release. The APK output is:
+The release builds the production frontend first, then validates and publishes source changes from both `Somalux2.0Frontend` and `Somalux2.0Backend` before syncing Capacitor or publishing the OTA bundle and APK. Changed non-ignored files are committed on `main` and pushed; common environment and signing-key files are blocked. The release stops if either repository is on another branch or its remote has commits that are not in the local checkout. If there are no source changes, it checks both repositories and continues without creating commits. To check source status and backend JavaScript syntax without committing or pushing, run `npm run release:sources:check`.
+
+It then checks access to the existing `Somalux` release in the `Somalux2.0Frontend` repository, verifies Android signing, syncs Capacitor, builds the signed release APK, installs it on the selected Android device, and replaces that release's `Somalux.apk` asset. It does not publish to the separate `Joblink` release. The APK output is:
 
 ```text
 android\app\build\outputs\apk\release\app-release.apk
@@ -157,10 +159,10 @@ $git = "C:\Program Files\Git\cmd\git.exe"
 For an updated APK:
 
 ```powershell
-npm run android:release
+npm run release
 ```
 
-Run `npm run android:release` to replace `Somalux.apk` on the `Somalux` GitHub Release.
+Run `npm run release` to push pending frontend and backend changes and replace `Somalux.apk` on the `Somalux` GitHub Release. `npm run android:release` uses the same source-publish checks when called directly.
 
 For debug live reload:
 

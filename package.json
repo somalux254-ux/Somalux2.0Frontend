@@ -44,6 +44,7 @@
     "build:android": "node scripts/build-android.js",
     "ota:keys": "node scripts/release/generate-ota-keys.js",
     "ota:publish": "node scripts/release/publish-ota-bundle.js",
+    "release:sources:check": "node scripts/release/publish-source-changes.js --check",
     "debug:apk": "npm run build:android && node scripts/debug/build-android-debug.js",
     "mobile:release": "npm run android:release",
     "release": "npm run android:release && npm run cache:clear",

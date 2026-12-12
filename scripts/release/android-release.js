@@ -9,6 +9,7 @@ const projectRoot = path.resolve(__dirname, '..', '..');
 const logDirectory = path.join(os.tmpdir(), 'somalux-release');
 const publisher = path.join(__dirname, 'publish-somalux-release.js');
 const otaPublisher = path.join(__dirname, 'publish-ota-bundle.js');
+const sourcePublisher = path.join(__dirname, 'publish-source-changes.js');
 const signingBuilder = path.join(__dirname, 'build-android-release.js');
 const apkPath = path.join(projectRoot, 'android', 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
 
@@ -155,6 +156,11 @@ try {
   } else if (frontendLines.some((line) => /^Compiled successfully!?$/.test(line.trim()))) {
     console.log('Compiled successfully.');
   }
+
+  console.log(`\n${paint(c.green, 'Checking and publishing frontend/backend source changes...')}`);
+  const sourcePublish = runLogged(process.execPath, [sourcePublisher], 'source-publish', { env: process.env });
+  if (sourcePublish.stdout) process.stdout.write(sourcePublish.stdout);
+  if (sourcePublish.stderr) process.stderr.write(sourcePublish.stderr);
 
   console.log(`\n${paint(c.green, 'Syncing the Capacitor Android project...')}`);
   runLogged(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['cap', 'sync', 'android'], 'capacitor-sync', { env: buildEnv });
