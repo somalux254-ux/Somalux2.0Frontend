@@ -11,14 +11,20 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  background: rgba(127, 142, 153, 0.15);
+  background: transparent;
   border: none;
   cursor: pointer;
   padding: 0;
   position: relative;
+}
+
+.profile-trigger:hover,
+.profile-trigger:focus-visible {
+  background: transparent;
+  outline: none;
 }
 
 .profile-trigger-icon {

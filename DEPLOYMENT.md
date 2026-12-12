@@ -14,6 +14,7 @@ Use separate repositories:
 - Frontend: `Somalux2.0Frontend`
 - Backend: `Somalux2.0Backend`
 - Books: create a public `SomaluxBooks` repository under `somalux254-ux` and initialize its `main` branch (for example, with a README).
+- Past papers: create a public `SomaluxPastPapers` repository under `PaltechSomalux` and initialize its `main` branch.
 
 Keep secrets out of GitHub. Do not commit `.env` files, `node_modules`, or build output.
 
@@ -44,6 +45,10 @@ GITHUB_BOOKS_OWNER=somalux254-ux
 GITHUB_BOOKS_REPO=SomaluxBooks
 GITHUB_BOOKS_BRANCH=main
 GITHUB_BOOKS_TOKEN
+GITHUB_PAST_PAPERS_OWNER=PaltechSomalux
+GITHUB_PAST_PAPERS_REPO=SomaluxPastPapers
+GITHUB_PAST_PAPERS_BRANCH=main
+GITHUB_PAST_PAPERS_TOKEN
 AGORA_APP_ID
 AGORA_APP_CERTIFICATE
 GOOGLE_BOOKS_API_KEY
@@ -58,6 +63,8 @@ ADMIN_EMAILS
 ```
 
 Create a fine-grained GitHub token restricted to the `SomaluxBooks` repository with **Contents: Read and write** permission. Set it as `GITHUB_BOOKS_TOKEN` in the backend's local environment and Render environment variables only. Never put this token in frontend configuration or commit it.
+
+Create a separate fine-grained token for the `SomaluxPastPapers` repository under `PaltechSomalux`, with **Contents: Read and write** permission. Set it as `GITHUB_PAST_PAPERS_TOKEN` in the backend environment only. Past-paper files use this repository; book uploads continue to use `SomaluxBooks`.
 
 Confirm the backend health URL returns JSON showing that the service is running.
 

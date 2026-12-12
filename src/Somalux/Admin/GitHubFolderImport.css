@@ -50,6 +50,93 @@
   font-weight: 600;
 }
 
+.github-folder-import__destinations {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid rgba(164, 185, 196, 0.28);
+  border-radius: 6px;
+  background: #0b1418;
+}
+
+.github-folder-import__destination {
+  display: flex;
+  min-width: 0;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 4px;
+  color: #c4d0d5;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.github-folder-import__destination--active {
+  color: #fff;
+  background: #147c65;
+}
+
+.github-folder-import__destination:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.github-folder-import__account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #9eacb4;
+  font-size: 13px;
+}
+
+.github-folder-import__account strong {
+  overflow-wrap: anywhere;
+  color: #dce5e9;
+  font-weight: 500;
+}
+
+.github-folder-import__connection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  color: #aebcc3;
+  font-size: 13px;
+}
+
+.github-folder-import__connection--connected {
+  color: #67d5b3;
+}
+
+.github-folder-import__connection--error {
+  color: #ff9a8b;
+}
+
+.github-folder-import__add-university {
+  justify-self: start;
+  min-height: 36px;
+  padding: 0 8px;
+}
+
+.github-folder-import__add-university-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+@media (max-width: 520px) {
+  .github-folder-import__add-university-form {
+    grid-template-columns: 1fr;
+  }
+}
+
 .github-folder-import__file-input {
   position: absolute;
   width: 1px;

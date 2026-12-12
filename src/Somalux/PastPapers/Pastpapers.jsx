@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState, Suspense } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, Suspense } from 'react';
 import { Document, Page } from 'react-pdf';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FiChevronLeft, FiChevronDown, FiCheck, FiFileText, FiX, FiBook } from 'react-icons/fi';
@@ -16,6 +16,7 @@ import { pushBackAction, popBackAction } from '../Services/backNavigation';
 import './Pastpapers.css';
 
 const PAGE_SIZE = 20;
+const TBA_UNIVERSITY_ID = 'exams-tba';
 
 const transformPaper = (paper) => ({
   id: paper.id,
@@ -36,17 +37,20 @@ const transformPaper = (paper) => ({
 
 const transformPapers = (papers) => (papers || []).map(transformPaper);
 
-const formatName = (name) => String(name || '')
-  .trim()
-  .toLowerCase()
-  .split(/\s+/)
-  .map((word) => word
-    .split('-')
-    .map((part) => part ? `${part[0].toUpperCase()}${part.slice(1)}` : part)
-    .join('-'))
-  .join(' ');
+const formatName = (name) => {
+  if (String(name || '').trim().toLowerCase() === 'exams tba') return 'Exams TBA';
+  return String(name || '')
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .map((word) => word
+      .split('-')
+      .map((part) => part ? `${part[0].toUpperCase()}${part.slice(1)}` : part)
+      .join('-'))
+    .join(' ');
+};
 
-export const PaperPanel = () => {
+export const PaperPanel = ({ headerSearchTerm, onHeaderSearchChange }) => {
   const [papers, setPapers] = useState([]);
   const [universities, setUniversities] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -65,7 +69,7 @@ export const PaperPanel = () => {
   const [showFaculties, setShowFaculties] = useState(false);
   const [facultySearch, setFacultySearch] = useState('');
 
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setLocalSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [activeFilter, setActiveFilter] = useState('all');
   const [sortBy, setSortBy] = useState('default');
@@ -78,6 +82,20 @@ export const PaperPanel = () => {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [showReader, setShowReader] = useState(false);
   const [readerUrl, setReaderUrl] = useState(null);
+
+  const searchTermRef = useRef(searchTerm);
+  searchTermRef.current = searchTerm;
+  const setSearchTerm = useCallback((nextTerm) => {
+    const value = typeof nextTerm === 'function' ? nextTerm(searchTermRef.current) : nextTerm;
+    setLocalSearchTerm(value);
+    onHeaderSearchChange?.(value);
+  }, [onHeaderSearchChange]);
+
+  useEffect(() => {
+    if (headerSearchTerm !== undefined && headerSearchTerm !== searchTerm) {
+      setLocalSearchTerm(headerSearchTerm);
+    }
+  }, [headerSearchTerm, searchTerm]);
 
   const requireAuth = useCallback((action = 'view') => {
     if (authLoading) return false;
@@ -171,8 +189,22 @@ export const PaperPanel = () => {
         page += 1;
       }
 
-      setUniversities(all);
-      localStorage.setItem('cachedUniversities', JSON.stringify({ data: all, timestamp: Date.now() }));
+      let unassignedPaperCount = 0;
+      try {
+        const result = await fetchPastPapers({
+          page: 1,
+          pageSize: 1,
+          unassignedOnly: true,
+          forceRefresh: true,
+          columns: 'id'
+        });
+        unassignedPaperCount = result.count || 0;
+      } catch (_) {}
+      const visibleUniversities = unassignedPaperCount > 0
+        ? [...all, { id: TBA_UNIVERSITY_ID, name: 'Exams TBA', location: '' }]
+        : all;
+      setUniversities(visibleUniversities);
+      localStorage.setItem('cachedUniversities', JSON.stringify({ data: visibleUniversities, timestamp: Date.now() }));
     } catch (loadError) {
       setError(loadError?.message || 'Could not load universities.');
     } finally {
@@ -187,7 +219,7 @@ export const PaperPanel = () => {
     setUniversityLoading(true);
 
     try {
-      const cacheKey = `universityExamPapers:${universityId}`;
+      const cacheKey = `universityExamPapers:v2:${universityId}`;
       if (!forceRefresh) {
         const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
         if (cached?.papers && Date.now() - (cached.cachedAt || 0) < 24 * 60 * 60 * 1000) {
@@ -199,10 +231,12 @@ export const PaperPanel = () => {
         }
       }
 
+      const isTbaBucket = String(universityId) === TBA_UNIVERSITY_ID;
       const response = await fetchPastPapers({
         page: 1,
         pageSize: PAGE_SIZE,
-        universityId,
+        universityId: isTbaBucket ? null : universityId,
+        unassignedOnly: isTbaBucket,
         forceRefresh,
         columns: 'id, unit_code, unit_name, faculty, file_url, year, semester, exam_type, created_at, title, university_id'
       });
@@ -213,7 +247,7 @@ export const PaperPanel = () => {
       setPaperTotal(total);
       setCurrentPage(1);
 
-      localStorage.setItem(`universityExamPapers:${universityId}`, JSON.stringify({
+      localStorage.setItem(cacheKey, JSON.stringify({
         papers: transformed,
         total,
         cachedAt: Date.now()
@@ -234,7 +268,7 @@ export const PaperPanel = () => {
     if (!subscribeToPastPapers) return undefined;
     const subscription = subscribeToPastPapers(() => {
       if (selectedUniversity?.id) {
-        localStorage.removeItem(`universityExamPapers:${selectedUniversity.id}`);
+        localStorage.removeItem(`universityExamPapers:v2:${selectedUniversity.id}`);
         loadUniversityPapers(selectedUniversity.id, true);
       }
     });
@@ -320,7 +354,7 @@ export const PaperPanel = () => {
     setSearchTerm('');
     setCurrentPage(1);
     loadUniversityPapers(university.id);
-  }, [loadUniversityPapers]);
+  }, [loadUniversityPapers, setSearchTerm]);
 
   const goBackToUniversities = useCallback(() => {
     setSelectedUniversity(null);
@@ -330,7 +364,7 @@ export const PaperPanel = () => {
     setSearchTerm('');
     setPapers([]);
     setPaperTotal(0);
-  }, []);
+  }, [setSearchTerm]);
 
   const goBackFromFaculties = useCallback(() => {
     setShowFaculties(false);
@@ -403,16 +437,18 @@ export const PaperPanel = () => {
     if (selectedUniversity?.id && papers.length < nextPage * PAGE_SIZE) {
       setLoadingMore(true);
       try {
+        const isTbaBucket = String(selectedUniversity.id) === TBA_UNIVERSITY_ID;
         const response = await fetchPastPapers({
           page: nextPage,
           pageSize: PAGE_SIZE,
-          universityId: selectedUniversity.id,
+          universityId: isTbaBucket ? null : selectedUniversity.id,
+          unassignedOnly: isTbaBucket,
           columns: 'id, unit_code, unit_name, faculty, file_url, year, semester, exam_type, created_at, title, university_id'
         });
         const nextPapers = transformPapers(response.data || []);
         setPapers((current) => {
           const combined = [...current, ...nextPapers];
-          localStorage.setItem(`universityExamPapers:${selectedUniversity.id}`, JSON.stringify({
+          localStorage.setItem(`universityExamPapers:v2:${selectedUniversity.id}`, JSON.stringify({
             papers: combined,
             total: paperTotal,
             cachedAt: Date.now()
@@ -434,7 +470,10 @@ export const PaperPanel = () => {
   if (loading && universities.length === 0 && papers.length === 0) {
     return (
       <div className="containerpast">
-        <p style={{ textAlign: 'center', padding: '2rem', color: '#999' }}>Loading universities...</p>
+        <div className="exam-loading-statepast" role="status">
+          <span className="exam-loading-spinnerpast" aria-hidden="true" />
+          <span>Loading universities...</span>
+        </div>
       </div>
     );
   }
@@ -545,7 +584,10 @@ export const PaperPanel = () => {
           )}
         </div>
       ) : universityLoading ? (
-        <div className="empty-statepast"><p>Loading exams...</p></div>
+        <div className="empty-statepast exam-loading-statepast" role="status">
+          <span className="exam-loading-spinnerpast" aria-hidden="true" />
+          <span>Loading exams...</span>
+        </div>
       ) : error ? (
         <div className="empty-statepast" role="alert">
           <p>{error}</p>
@@ -645,7 +687,9 @@ export const PaperPanel = () => {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', padding: '16px' }}>
               <button className="reset-filterspast" disabled={currentPage <= 1} onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}>Previous</button>
               <span style={{ color: '#8696a0', fontSize: '0.85rem' }}>{currentPage} / {totalPages}</span>
-              <button className="reset-filterspast" disabled={currentPage >= totalPages || loadingMore} onClick={loadNextPage}>{loadingMore ? 'Loading...' : 'Next'}</button>
+              <button className="reset-filterspast" aria-label={loadingMore ? 'Loading exams' : undefined} aria-busy={loadingMore} disabled={currentPage >= totalPages || loadingMore} onClick={loadNextPage}>
+                {loadingMore ? <span className="exam-loading-spinnerpast" aria-hidden="true" /> : 'Next'}
+              </button>
             </div>
           )}
         </>

@@ -1,11 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { FiFolder, FiUpload, FiX, FiCheckCircle } from 'react-icons/fi';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { FiBookOpen, FiFileText, FiFolder, FiUpload, FiX, FiCheckCircle, FiRefreshCw, FiPlus } from 'react-icons/fi';
+import { createUniversitySubmission, fetchUniversities } from './campusApi';
+import { clearPastPapersCache } from '../PastPapers/pastPapersApi';
 import {
   cancelFolderImport,
   createFolderImportSession,
   finalizeFolderImport,
   getFolderImportAccounts,
   getFolderImportSession,
+  registerExistingPastPaperRepository,
   updateFolderImportSession,
   uploadFolderImportFile,
 } from './githubFolderImportApi';
@@ -39,13 +42,38 @@ function wait(ms) {
   return new Promise(resolve => window.setTimeout(resolve, ms));
 }
 
+function ownerForDestination(accounts, destination, defaultOwner) {
+  const purpose = destination === 'pastpapers' ? 'Past Papers' : 'Books';
+  const fallbackOwner = destination === 'pastpapers' ? 'PaltechSomalux' : 'somalux254-ux';
+  const account = accounts.find(item => item.purpose === purpose)
+    || accounts.find(item => item.owner.toLowerCase() === fallbackOwner.toLowerCase());
+  return account?.owner || (destination === 'books' ? defaultOwner || fallbackOwner : fallbackOwner);
+}
+
 const GitHubFolderImport = () => {
   const inputRef = useRef(null);
   const uploadedPathsRef = useRef(new Set());
   const [files, setFiles] = useState([]);
   const [folderName, setFolderName] = useState('');
-  const [accounts, setAccounts] = useState([{ owner: 'somalux254-ux', configured: false }]);
+  const [accounts, setAccounts] = useState([]);
+  const [accountsLoading, setAccountsLoading] = useState(true);
+  const [accountsError, setAccountsError] = useState('');
+  const [accountsRefreshKey, setAccountsRefreshKey] = useState(0);
+    const [universities, setUniversities] = useState([]);
+    const [universitiesLoading, setUniversitiesLoading] = useState(false);
+    const [universitiesError, setUniversitiesError] = useState('');
+    const [selectedUniversityId, setSelectedUniversityId] = useState('');
+    const [showAddUniversity, setShowAddUniversity] = useState(false);
+    const [newUniversityName, setNewUniversityName] = useState('');
+    const [savingUniversity, setSavingUniversity] = useState(false);
+    const [existingRepoName, setExistingRepoName] = useState('');
+    const [existingRepoOwner, setExistingRepoOwner] = useState('');
+    const [registeringExistingRepo, setRegisteringExistingRepo] = useState(false);
+    const [existingRepoMessage, setExistingRepoMessage] = useState('');
+    const [existingRepoError, setExistingRepoError] = useState('');
   const [owner, setOwner] = useState('somalux254-ux');
+  const [destination, setDestination] = useState('books');
+  const destinationRef = useRef('books');
   const [repoName, setRepoName] = useState('');
   const [hasRights, setHasRights] = useState(true);
   const [sessionId, setSessionId] = useState('');
@@ -61,7 +89,9 @@ const GitHubFolderImport = () => {
   const totalBytes = files.reduce((total, file) => total + file.size, 0);
   const oversizedFile = files.find(file => file.size > MAX_FILE_BYTES);
   const exceedsFolderLimit = totalBytes > MAX_FOLDER_BYTES;
-  const accountConfigured = accounts.find(account => account.owner === owner)?.configured === true;
+  const selectedAccount = accounts.find(account => account.owner === owner);
+  const existingRepoAccount = accounts.find(account => account.owner === existingRepoOwner);
+  const accountConfigured = selectedAccount?.configured === true && selectedAccount?.connected === true;
   const isBusy = ['preparing', 'uploading', 'finalizing'].includes(uploadState);
   const uploadedBytes = Math.min(progressBytes, totalBytes);
   const uploadPercent = totalBytes ? Math.min(90, Math.round((uploadedBytes / totalBytes) * 90)) : 0;
@@ -78,13 +108,110 @@ const GitHubFolderImport = () => {
         : `${completedFiles.toLocaleString()} / ${files.length.toLocaleString()} files`;
 
   useEffect(() => {
+    let active = true;
+    setAccountsLoading(true);
+    setAccountsError('');
     getFolderImportAccounts().then(result => {
-      setAccounts(result.accounts || []);
-      setOwner(result.defaultOwner || 'somalux254-ux');
+      const availableAccounts = result.accounts || [];
+      if (!active) return;
+      setAccounts(availableAccounts);
+      setOwner(ownerForDestination(availableAccounts, destinationRef.current, result.defaultOwner));
+      setExistingRepoOwner(current => availableAccounts.some(item => item.owner === current)
+        ? current : ownerForDestination(availableAccounts, 'pastpapers', result.defaultOwner));
     }).catch(accountError => {
-      setError(accountError.message || 'Could not load configured GitHub accounts.');
+      if (!active) return;
+      setAccounts([]);
+      setAccountsError(accountError.message || 'Could not load GitHub account status.');
+    }).finally(() => {
+      if (active) setAccountsLoading(false);
     });
+    return () => { active = false; };
+  }, [accountsRefreshKey]);
+
+  const selectDestination = nextDestination => {
+    if (isBusy || sessionId) return;
+    destinationRef.current = nextDestination;
+    setDestination(nextDestination);
+    setOwner(ownerForDestination(accounts, nextDestination));
+  };
+
+  const loadUniversities = useCallback(async () => {
+    setUniversitiesLoading(true);
+    setUniversitiesError('');
+    try {
+      const allUniversities = [];
+      let page = 1;
+      let pageRows = [];
+      do {
+        const result = await fetchUniversities({
+          page,
+          pageSize: 100,
+          includeCount: false,
+          forceRefresh: true,
+          columns: 'id, name',
+        });
+        pageRows = result.data || [];
+        allUniversities.push(...pageRows);
+        page += 1;
+      } while (pageRows.length === 100);
+      setUniversities(allUniversities);
+      setSelectedUniversityId(current => allUniversities.some(university => String(university.id) === String(current))
+        ? current : allUniversities[0]?.id || '');
+      return allUniversities;
+    } catch (loadError) {
+      setUniversitiesError(loadError.message || 'Could not load universities.');
+      return [];
+    } finally {
+      setUniversitiesLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    if (destination === 'pastpapers') loadUniversities();
+  }, [destination, loadUniversities]);
+
+  const addUniversity = async () => {
+    const name = newUniversityName.trim();
+    if (!name) return;
+    setSavingUniversity(true);
+    setUniversitiesError('');
+    try {
+      const university = await createUniversitySubmission({ metadata: { name } });
+      const refreshed = await loadUniversities();
+      setUniversities(current => current.some(item => item.id === university.id) ? current : [...current, university]);
+      setSelectedUniversityId(university.id);
+      setNewUniversityName('');
+      setShowAddUniversity(false);
+      if (!refreshed.some(item => item.id === university.id)) {
+        setUniversities(current => [...current.filter(item => item.id !== university.id), { id: university.id, name: university.name }]);
+      }
+    } catch (addError) {
+      setUniversitiesError(addError.message || 'Could not add this university.');
+    } finally {
+      setSavingUniversity(false);
+    }
+  };
+
+  const registerExistingRepository = async () => {
+    if (!existingRepoName.trim() || !selectedUniversityId || !existingRepoAccount?.configured || !existingRepoAccount?.connected) return;
+    setRegisteringExistingRepo(true);
+    setExistingRepoError('');
+    setExistingRepoMessage('');
+    try {
+      const result = await registerExistingPastPaperRepository({
+        owner: existingRepoOwner,
+        repoName: existingRepoName.trim(),
+        universityId: selectedUniversityId,
+      });
+      setExistingRepoMessage(`${result.registeredCount} new papers added to ${result.university}; ${result.movedFromBooksCount || 0} matching records moved out of Books.`);
+      setExistingRepoName('');
+      clearPastPapersCache();
+    } catch (registerError) {
+      setExistingRepoError(registerError.message || 'Could not register papers from that repository.');
+    } finally {
+      setRegisteringExistingRepo(false);
+    }
+  };
 
   const handleFolderChange = event => {
     const selected = Array.from(event.target.files || []).sort((a, b) => relativePathFor(a).localeCompare(relativePathFor(b)));
@@ -191,6 +318,7 @@ const GitHubFolderImport = () => {
         if (!activeSessionId) {
           const session = await createFolderImportSession({
             owner,
+            universityId: destination === 'pastpapers' ? selectedUniversityId : null,
             repoName: folder.repoName,
             folderName: folder.folderName,
             fileCount: folder.files.length,
@@ -219,7 +347,13 @@ const GitHubFolderImport = () => {
           setCompletedFiles(fileIndex + 1);
         }
 
-        await finishRepository(activeSessionId, folderBytes, folderIndex === queue.length - 1);
+        const finalized = await finishRepository(activeSessionId, folderBytes, folderIndex === queue.length - 1);
+        if (finalized?.status !== 'complete') return;
+      }
+      if (destination === 'pastpapers') {
+        clearPastPapersCache();
+        localStorage.removeItem('cachedUniversities');
+        setUniversities(await loadUniversities());
       }
       setUploadState('complete');
     } catch (uploadError) {
@@ -316,22 +450,137 @@ const GitHubFolderImport = () => {
           )}
         </div>
 
-        <label className="github-folder-import__field" htmlFor="github-folder-owner">
-          <span className="github-folder-import__label">GitHub account</span>
-          <select
-            id="github-folder-owner"
-            className="github-folder-import__text-input"
-            value={owner}
-            onChange={event => setOwner(event.target.value)}
-            disabled={isBusy || Boolean(sessionId)}
-          >
-            {accounts.map(account => (
-              <option key={account.owner} value={account.owner}>
-                {account.owner}{account.configured ? '' : ' (token not configured)'}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="github-folder-import__field">
+          <span className="github-folder-import__label">Destination</span>
+          <div className="github-folder-import__destinations" role="group" aria-label="GitHub upload destination">
+            <button
+              type="button"
+              className={`github-folder-import__destination ${destination === 'books' ? 'github-folder-import__destination--active' : ''}`}
+              aria-pressed={destination === 'books'}
+              onClick={() => selectDestination('books')}
+              disabled={isBusy || Boolean(sessionId)}
+            >
+              <FiBookOpen aria-hidden="true" /> Books
+            </button>
+            <button
+              type="button"
+              className={`github-folder-import__destination ${destination === 'pastpapers' ? 'github-folder-import__destination--active' : ''}`}
+              aria-pressed={destination === 'pastpapers'}
+              onClick={() => selectDestination('pastpapers')}
+              disabled={isBusy || Boolean(sessionId)}
+            >
+              <FiFileText aria-hidden="true" /> Past Papers
+            </button>
+          </div>
+          <div className="github-folder-import__account">
+            <span>GitHub account</span>
+            <strong>{owner}</strong>
+          </div>
+          {accountsLoading && <p className="github-folder-import__connection">Checking GitHub connection...</p>}
+          {!accountsLoading && accountsError && (
+            <div className="github-folder-import__connection github-folder-import__connection--error" role="alert">
+              <span>{accountsError}</span>
+              <button type="button" className="github-folder-import__button github-folder-import__button--quiet" onClick={() => setAccountsRefreshKey(value => value + 1)}>
+                <FiRefreshCw aria-hidden="true" /> Retry account check
+              </button>
+            </div>
+          )}
+          {!accountsLoading && !accountsError && selectedAccount?.connected && (
+            <p className="github-folder-import__connection github-folder-import__connection--connected">
+              Connected to GitHub as {selectedAccount.accountLogin}.
+            </p>
+          )}
+          {!accountsLoading && !accountsError && selectedAccount?.configured && !selectedAccount.connected && (
+            <p className="github-folder-import__connection github-folder-import__connection--error" role="alert">
+              {selectedAccount.connectionError || 'GitHub token could not be verified.'}
+            </p>
+          )}
+          {!accountsLoading && !accountsError && !selectedAccount?.configured && (
+            <p className="github-folder-import__notice">The selected account has no upload token configured on the backend.</p>
+          )}
+        </div>
+
+        {destination === 'pastpapers' && (
+          <div className="github-folder-import__field">
+            <label className="github-folder-import__label" htmlFor="github-folder-university">University for these papers</label>
+            <select
+              id="github-folder-university"
+              className="github-folder-import__text-input"
+              value={selectedUniversityId}
+              onChange={event => setSelectedUniversityId(event.target.value)}
+              disabled={universitiesLoading || isBusy || Boolean(sessionId)}
+            >
+              <option value="">{universitiesLoading ? 'Loading universities...' : 'Select university'}</option>
+              {universities.map(university => <option key={university.id} value={university.id}>{university.name}</option>)}
+            </select>
+            <button
+              type="button"
+              className="github-folder-import__button github-folder-import__button--quiet github-folder-import__add-university"
+              onClick={() => setShowAddUniversity(value => !value)}
+              disabled={isBusy || Boolean(sessionId)}
+            >
+              <FiPlus aria-hidden="true" /> {showAddUniversity ? 'Cancel' : 'Add university'}
+            </button>
+            {showAddUniversity && (
+              <div className="github-folder-import__add-university-form">
+                <input
+                  className="github-folder-import__text-input"
+                  value={newUniversityName}
+                  onChange={event => setNewUniversityName(event.target.value)}
+                  placeholder="University name"
+                  aria-label="New university name"
+                  maxLength={160}
+                />
+                <button
+                  type="button"
+                  className="github-folder-import__button github-folder-import__button--primary"
+                  onClick={addUniversity}
+                  disabled={savingUniversity || !newUniversityName.trim()}
+                >
+                  {savingUniversity ? 'Adding...' : 'Save university'}
+                </button>
+              </div>
+            )}
+            {universitiesError && (
+              <div className="github-folder-import__connection github-folder-import__connection--error" role="alert">
+                <span>{universitiesError}</span>
+                <button type="button" className="github-folder-import__button github-folder-import__button--quiet" onClick={loadUniversities}>
+                  <FiRefreshCw aria-hidden="true" /> Retry
+                </button>
+              </div>
+            )}
+            {!universitiesLoading && !universitiesError && !universities.length && <p className="github-folder-import__notice">Add a university before uploading past papers.</p>}
+            <div className="github-folder-import__add-university-form">
+              <select
+                className="github-folder-import__text-input"
+                value={existingRepoOwner}
+                onChange={event => setExistingRepoOwner(event.target.value)}
+                aria-label="GitHub account for existing repository"
+                disabled={registeringExistingRepo || !selectedUniversityId}
+              >
+                {accounts.map(account => <option key={account.owner} value={account.owner}>{account.owner}</option>)}
+              </select>
+              <input
+                className="github-folder-import__text-input"
+                value={existingRepoName}
+                onChange={event => setExistingRepoName(event.target.value)}
+                placeholder="Existing GitHub repository name"
+                aria-label="Existing GitHub repository name"
+                disabled={registeringExistingRepo || !selectedUniversityId}
+              />
+              <button
+                type="button"
+                className="github-folder-import__button github-folder-import__button--secondary"
+                onClick={registerExistingRepository}
+                disabled={registeringExistingRepo || !selectedUniversityId || !existingRepoName.trim() || !existingRepoAccount?.configured || !existingRepoAccount?.connected}
+              >
+                {registeringExistingRepo ? 'Checking repository...' : 'Register existing repository'}
+              </button>
+            </div>
+            {existingRepoMessage && <p className="github-folder-import__connection github-folder-import__connection--connected" role="status">{existingRepoMessage}</p>}
+            {existingRepoError && <p className="github-folder-import__connection github-folder-import__connection--error" role="alert">{existingRepoError}</p>}
+          </div>
+        )}
 
         <label className="github-folder-import__field" htmlFor="github-folder-repo-name">
           <span className="github-folder-import__label">Repository name</span>
@@ -398,7 +647,6 @@ const GitHubFolderImport = () => {
 
         {oversizedFile && <p className="github-folder-import__notice">{oversizedFile.name} exceeds the 95 MB per-file limit.</p>}
         {exceedsFolderLimit && <p className="github-folder-import__notice">A folder upload cannot exceed 10 GB.</p>}
-        {!accountConfigured && <p className="github-folder-import__notice">The selected account has no upload token configured on the backend.</p>}
         {error && <p className="github-folder-import__error" role="alert">{error}</p>}
         {repoUrl && <a className="github-folder-import__success" href={repoUrl} target="_blank" rel="noreferrer"><FiCheckCircle aria-hidden="true" /> Open {repoName}</a>}
 
@@ -412,7 +660,7 @@ const GitHubFolderImport = () => {
               <FiFolder aria-hidden="true" /> Choose another folder
             </button>
           ) : (
-            <button type="button" className="github-folder-import__button github-folder-import__button--primary" onClick={startUpload} disabled={isBusy || !files.length || !repoName || !hasRights || !accountConfigured || Boolean(oversizedFile) || exceedsFolderLimit}>
+            <button type="button" className="github-folder-import__button github-folder-import__button--primary" onClick={startUpload} disabled={isBusy || accountsLoading || Boolean(accountsError) || !files.length || !repoName || !hasRights || !accountConfigured || Boolean(oversizedFile) || exceedsFolderLimit}>
               <FiUpload aria-hidden="true" /> {sessionId ? 'Resume upload' : 'Create repository and upload'}
             </button>
           )}

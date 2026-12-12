@@ -185,8 +185,17 @@ body.book-page-no-scrollbar::-webkit-scrollbar {
   min-height: var(--library-header-height);
   margin: 0;
   padding: 0 clamp(16px, 3vw, 32px);
+  border-radius: 0 0 12px 12px;
   overflow: visible;
-  background: var(--bg-main);
+  background: var(--bg-card);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
+.book-management.header-hidden .book-management-header {
+  transform: translateY(-100%);
+  pointer-events: none;
 }
 
 .book-management-brand {
@@ -230,6 +239,7 @@ body.book-page-no-scrollbar::-webkit-scrollbar {
   overflow-x: auto;
   background: var(--bg-main);
   scrollbar-width: none;
+  transition: transform 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 .tools-scroll-container-convert::-webkit-scrollbar {
@@ -277,6 +287,428 @@ body.book-page-no-scrollbar::-webkit-scrollbar {
 
 .tool-button-convert.active-convert {
   color: var(--primary);
+  background:
+    radial-gradient(ellipse at 50% 10%, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.035) 42%, transparent 74%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 65%),
+    var(--bg-soft);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+/* ================= HEADER ================= */
+
+.book-management-search {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.book-management-search.is-open {
+  width: auto;
+  max-width: 900px;
+}
+
+.book-management-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  margin-left: 0;
+  min-width: 0;
+}
+
+.book-management-header-actions > :last-child {
+  margin-left: auto;
+}
+
+.book-management-profile-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.book-management-system-button {
+  display: inline-flex;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(127, 142, 153, 0.15);
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.book-management-system-button img {
+  display: block;
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  object-fit: contain;
+}
+
+.book-management-system-button:hover,
+.book-management-system-button:focus-visible {
+  background: var(--bg-soft);
+  color: var(--primary);
+  outline: none;
+}
+
+.book-management .file-converter-content-convert .controlsBKP > .search-containerBKP,
+.book-management .file-converter-content-convert .paper-search-controls > .paper-search-container {
+  display: none !important;
+}
+
+.book-management .file-converter-content-convert .controlsBKP > .filter-wrapperBKP {
+  display: none !important;
+}
+
+.search-button {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  background: transparent;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.search-button:hover,
+.search-button:focus-visible {
+  background: transparent;
+  color: var(--text-main);
+  outline: none;
+}
+
+.book-management-search.is-open .search-button {
+  position: absolute;
+  z-index: 1;
+  left: 3px;
+  width: 34px;
+  height: 34px;
+}
+
+.search-icon {
+  width: 19px;
+  height: 19px;
+}
+
+.header-search-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 44px 0 44px;
+  border: 0;
+  border-radius: 999px;
+  background: #151f25;
+  color: #e9edef;
+  font: inherit;
+  font-size: 14px;
+}
+
+.header-search-input:focus {
+  border: 0;
+  color: #e9edef;
+  outline: none;
+  box-shadow: none;
+}
+
+.header-search-end-icon {
+  position: absolute;
+  top: 50%;
+  right: auto;
+  left: 12px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-main);
+  pointer-events: none;
+}
+
+.header-search-close {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #e9edef;
+  cursor: pointer;
+}
+
+.header-search-close:hover,
+.header-search-close:focus-visible {
+  border: 0;
+  background: transparent;
+  color: #e9edef;
+  outline: none;
+}
+
+.book-management.all-sector-page-open {
+  --native-bottom-inset: max(24px, env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  height: calc(100dvh - var(--native-bottom-inset));
+  min-height: calc(100dvh - var(--native-bottom-inset));
+  overflow: hidden;
+}
+
+.book-management.all-sector-page-open .book-management-header,
+.book-management.all-sector-page-open .tools-scroll-container-convert {
+  display: none !important;
+}
+
+.book-management.all-sector-page-open .file-converter-content-convert[data-active-tab="books"] {
+  height: 100%;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+/* Header must stay fixed and use the exact page background in every theme/size. */
+.book-management .book-management-header {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: 100 !important;
+  height: var(--library-header-height) !important;
+  min-height: var(--library-header-height) !important;
+  border: 0 !important;
+  border-radius: 0 0 12px 12px !important;
+  background: var(--bg-main) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transform: none !important;
+  pointer-events: auto !important;
+}
+
+.book-management.header-hidden .book-management-header {
+  transform: none !important;
+  pointer-events: auto !important;
+}
+
+.book-management .book-management-system-button,
+.book-management .book-management-system-button:hover,
+.book-management .book-management-system-button:focus-visible,
+.book-management .chrome-profile .profile-trigger,
+.book-management .chrome-profile .profile-trigger:hover,
+.book-management .chrome-profile .profile-trigger:focus-visible {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* ================= HEADER ================= */
+
+.book-management-search {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.book-management-search.is-open {
+  width: auto;
+  max-width: 900px;
+}
+
+.book-management-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  margin-left: 0;
+  min-width: 0;
+}
+
+.book-management-header-actions > :last-child {
+  margin-left: auto;
+}
+
+.book-management-profile-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.book-management-system-button {
+  display: inline-flex;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(127, 142, 153, 0.15);
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.book-management-system-button img {
+  display: block;
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  object-fit: contain;
+}
+
+.book-management-system-button:hover,
+.book-management-system-button:focus-visible {
+  background: var(--bg-soft);
+  color: var(--primary);
+  outline: none;
+}
+
+.book-management .file-converter-content-convert .controlsBKP > .search-containerBKP,
+.book-management .file-converter-content-convert .paper-search-controls > .paper-search-container {
+  display: none !important;
+}
+
+.book-management .file-converter-content-convert .controlsBKP > .filter-wrapperBKP {
+  display: none !important;
+}
+
+.search-button {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  background: transparent;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.search-button:hover,
+.search-button:focus-visible {
+  background: transparent;
+  color: var(--text-main);
+  outline: none;
+}
+
+.book-management-search.is-open .search-button {
+  position: absolute;
+  z-index: 1;
+  left: 3px;
+  width: 34px;
+  height: 34px;
+}
+
+.search-icon {
+  width: 19px;
+  height: 19px;
+}
+
+.header-search-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 44px 0 44px;
+  border: 0;
+  border-radius: 999px;
+  background: #151f25;
+  color: #e9edef;
+  font: inherit;
+  font-size: 14px;
+}
+
+.header-search-input:focus {
+  border: 0;
+  color: #e9edef;
+  outline: none;
+  box-shadow: none;
+}
+
+.header-search-end-icon {
+  position: absolute;
+  top: 50%;
+  right: auto;
+  left: 12px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-main);
+  pointer-events: none;
+}
+
+.header-search-close {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #e9edef;
+  cursor: pointer;
+}
+
+.header-search-close:hover,
+.header-search-close:focus-visible {
+  border: 0;
+  background: transparent;
+  color: #e9edef;
+  outline: none;
+}
+
+.book-management.all-sector-page-open {
+  --native-bottom-inset: max(24px, env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  height: calc(100dvh - var(--native-bottom-inset));
+  min-height: calc(100dvh - var(--native-bottom-inset));
+  overflow: hidden;
+}
+
+.book-management.all-sector-page-open .book-management-header,
+.book-management.all-sector-page-open .tools-scroll-container-convert {
+  display: none !important;
+}
+
+.book-management.all-sector-page-open .file-converter-content-convert[data-active-tab="books"] {
+  height: 100%;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden;
 }
 
 /* ================= RESPONSIVE CHAT LAYOUTS ================= */
@@ -314,9 +746,6 @@ body.book-page-no-scrollbar::-webkit-scrollbar {
   animation: fadeIn 0.4s ease-in-out;
   /* Let the document own scrolling for a consistent mobile experience. */
   -webkit-overflow-scrolling: touch;
-  /* Prevent unwanted text selection during swipe */
-  user-select: none;
-  -webkit-user-select: none;
   /* Smooth transitions for tab changes */
   transition: opacity 0.3s ease;
   overflow: visible;
@@ -416,7 +845,7 @@ html:has(.book-management) body {
     /* Native Android already insets the WebView; apply CSS safe area only on web. */
     top: 0;
     padding: 8px clamp(10px, 3.5vw, 16px);
-    background: var(--bg-main);
+    background: var(--bg-card);
     backdrop-filter: none;
   }
 
@@ -591,9 +1020,10 @@ html:has(.book-management) body {
   }
 
   .book-management-header {
+    /* Native Android already insets the WebView; apply CSS safe area only on web. */
     top: 0;
     padding: 8px clamp(10px, 3.5vw, 16px);
-    background: var(--bg-main);
+    background: var(--bg-card);
     backdrop-filter: none;
   }
 
@@ -615,7 +1045,6 @@ html:has(.book-management) body {
     justify-content: center;
     gap: clamp(122px, calc(8vw + 74px), 146px);
     padding: 0 clamp(16px, 4vw, 28px);
-    -webkit-overflow-scrolling: touch;
   }
 
   .tool-button-convert.active-convert {
@@ -692,50 +1121,293 @@ html:has(.book-management) body {
   }
 }
 
-@media (max-width: 480px) {
-  .book-management {
-    --library-tabs-height: 46px;
-  }
-
-  .book-management,
-  .book-management * {
-    scrollbar-width: none !important;
-    -ms-overflow-style: none !important;
-  }
-
-  .book-management::-webkit-scrollbar,
-  .book-management *::-webkit-scrollbar {
-    width: 0 !important;
-    height: 0 !important;
-    display: none !important;
-  }
-
-  .tool-button-convert {
-    padding: 9px clamp(8px, 3vw, 14px);
-    font-size: clamp(13px, 4vw, 15px);
-    border-radius: 10px;
-    min-width: 60px;
-  }
-
-  .tools-scroll-container-convert {
-    padding: 6px 0;
-  }
-
-  .tool-group-convert {
-    justify-content: center;
-    padding: 0 16px;
-    gap: min(clamp(62px, calc(14vw + 74px), 134px), calc(100vw - 152px));
-  }
-
-  .file-converter-content-convert {
-    padding: 10px 0;
-    touch-action: pan-y;
-    overscroll-behavior: contain;
-  }
+/* Match the header search placeholder color to the same text-light color used by sector labels */
+.header-search-input::placeholder {
+  color: var(--text-light, #8696a0);
+  opacity: 1;
 }
 
-@media (max-width: 767px) {
-  .book-management .containerpast {
-    margin-top: -1rem !important;
-  }
+.header-search-input::-webkit-input-placeholder {
+  color: var(--text-light, #8696a0);
+  opacity: 1;
+}
+
+.header-search-input::-moz-placeholder {
+  color: var(--text-light, #8696a0);
+  opacity: 1;
+}
+
+.book-management .tools-scroll-container-convert {
+  position: fixed;
+  top: auto;
+  right: auto;
+  bottom: 0;
+  left: 50%;
+  width: 216px;
+  max-width: calc(100vw - 32px);
+  height: 44px;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--bg-card);
+  box-shadow: none;
+  transform: translateX(-50%);
+}
+
+.book-management .tools-scroll-container-convert .tool-group-convert {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  height: 100%;
+  gap: 4px;
+  padding: 0;
+}
+
+.book-management .tools-scroll-container-convert .tool-button-convert {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border-radius: 999px;
+}
+
+.book-management .tools-scroll-container-convert .tool-button-convert.active-convert {
+  background:
+    radial-gradient(ellipse at 50% 10%, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.035) 42%, transparent 74%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 65%),
+    var(--bg-soft);
+}
+
+.book-management .file-converter-content-convert:not([data-active-tab="chatme"]) {
+  margin-top: calc(var(--library-header-height) + var(--library-content-gap));
+  padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+}
+
+.book-management.keyboard-open {
+  overflow: hidden;
+}
+
+.book-management.keyboard-open .tools-scroll-container-convert {
+  display: none !important;
+  position: absolute !important;
+  visibility: hidden !important;
+}
+
+.book-management.keyboard-open .file-converter-content-convert:not([data-active-tab="chatme"]) {
+  padding-bottom: 0;
+}
+
+/* Prominent floating library navigation */
+.book-management .tools-scroll-container-convert {
+  bottom: max(18px, env(safe-area-inset-bottom, 0px) + 12px);
+  width: 260px;
+  height: 54px;
+  padding: 5px;
+  border: none;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0, rgba(255, 255, 255, 0.012) 36%, transparent 62%),
+    var(--bg-card);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+    0 10px 30px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(18px) saturate(115%);
+  -webkit-backdrop-filter: blur(18px) saturate(115%);
+}
+
+.book-management .tools-scroll-container-convert .tool-group-convert {
+  gap: 5px;
+}
+
+.book-management .tools-scroll-container-convert .tool-button-convert {
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.book-management .tools-scroll-container-convert .tool-button-convert.active-convert {
+  color: var(--text-main);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0, rgba(255, 255, 255, 0.025) 44%, transparent 72%),
+    var(--bg-soft);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.book-management .tools-scroll-container-convert {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  filter: none;
+  background: var(--bg-card);
+}
+
+.book-management .tools-scroll-container-convert {
+  width: 280px;
+}
+
+.book-management .tools-scroll-container-convert .tool-group-convert {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.book-management .tools-scroll-container-convert {
+  height: 54px;
+  padding: 5px;
+  box-sizing: border-box;
+}
+
+.book-management .tools-scroll-container-convert .tool-group-convert {
+  height: 44px;
+  min-height: 44px;
+  max-height: 44px;
+  box-sizing: border-box;
+}
+
+.book-management .tools-scroll-container-convert .tool-button-convert {
+  height: 44px;
+  min-height: 44px;
+  max-height: 44px;
+  box-sizing: border-box;
+  align-self: stretch;
+}
+
+.book-management .tools-scroll-container-convert .tool-button-convert.active-convert {
+  height: 44px;
+  min-height: 44px;
+  max-height: 44px;
+  background:
+    radial-gradient(ellipse at 50% 10%, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.035) 42%, transparent 74%),
+    var(--bg-soft);
+}
+
+.header-search-end-icon {
+  position: absolute;
+  top: 50%;
+  right: auto;
+  left: 12px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-main);
+  pointer-events: none;
+}
+
+.header-search-close {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #e9edef;
+  cursor: pointer;
+}
+
+.header-search-close:hover,
+.header-search-close:focus-visible {
+  border: 0;
+  background: transparent;
+  color: #e9edef;
+  outline: none;
+}
+
+/* Keep every bottom tab the exact same height, including inactive tabs. */
+.book-management .tools-scroll-container-convert .tool-group-convert,
+.book-management .tools-scroll-container-convert .tool-button-convert,
+.book-management .tools-scroll-container-convert .tool-button-convert.active-convert {
+  height: 44px;
+  min-height: 44px;
+  max-height: 44px;
+  box-sizing: border-box;
+}
+
+.book-management .tools-scroll-container-convert .tool-button-convert {
+  align-self: stretch;
+}
+
+/* Final alignment reset for the floating bottom tabs. */
+.book-management .tools-scroll-container-convert {
+  align-items: center;
+}
+
+.book-management .tools-scroll-container-convert .tool-group-convert {
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+
+.book-management .tools-scroll-container-convert .tool-button-convert,
+.book-management .tools-scroll-container-convert .tool-button-convert.active-convert {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  max-height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  line-height: 44px;
+  text-align: center;
+  transform: none;
+}
+
+.book-management .tools-scroll-container-convert .tool-button-convert span {
+  display: block;
+  width: 100%;
+  line-height: 44px;
+  text-align: center;
+}
+
+/* Active-tab background fills the floating navigation section exactly. */
+.book-management .tools-scroll-container-convert {
+  height: 54px;
+  min-height: 54px;
+  max-height: 54px;
+  padding: 0;
+}
+
+.book-management .tools-scroll-container-convert .tool-group-convert,
+.book-management .tools-scroll-container-convert .tool-button-convert,
+.book-management .tools-scroll-container-convert .tool-button-convert.active-convert {
+  height: 54px;
+  min-height: 54px;
+  max-height: 54px;
+  line-height: 54px;
+}
+
+.book-management .tools-scroll-container-convert .tool-button-convert span {
+  line-height: 54px;
+}
+
+/* Compact active-tab background and navigation section. */
+.book-management .tools-scroll-container-convert {
+  height: 48px;
+  min-height: 48px;
+  max-height: 48px;
+  padding: 0;
+}
+
+.book-management .tools-scroll-container-convert .tool-group-convert,
+.book-management .tools-scroll-container-convert .tool-button-convert,
+.book-management .tools-scroll-container-convert .tool-button-convert.active-convert {
+  height: 48px;
+  min-height: 48px;
+  max-height: 48px;
+  line-height: 48px;
+}
+.book-management .tools-scroll-container-convert .tool-button-convert span {
+  line-height: 48px;
 }

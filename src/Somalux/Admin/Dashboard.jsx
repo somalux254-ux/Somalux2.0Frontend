@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { fetchStats, fetchViewDetails } from './api';
-import { FiX, FiEye } from 'react-icons/fi';
+import { syncGitHubBooks } from './githubFolderImportApi';
+import { FiX, FiEye, FiGithub } from 'react-icons/fi';
 import { Box, Grid, Card, CardContent, Typography, Divider } from '@mui/material';
 import profilePlaceholder from '../../Assets/user-profile.svg';
 
@@ -39,9 +40,13 @@ const Dashboard = () => {
     recent: [],
   });
   const [loading, setLoading] = useState(() => !cachedStats);
+  const [statsLoaded, setStatsLoaded] = useState(false);
   const [showViewsModal, setShowViewsModal] = useState(false);
   const [viewDetails, setViewDetails] = useState([]);
   const [loadingViews, setLoadingViews] = useState(false);
+  const [syncingBooks, setSyncingBooks] = useState(false);
+  const [bookSyncMessage, setBookSyncMessage] = useState('');
+  const [bookSyncErrors, setBookSyncErrors] = useState([]);
   const [viewerPages, setViewerPages] = useState({});
   const [expandedViewers, setExpandedViewers] = useState({});
   // Per-user pagination for view timestamps inside the dropdown
@@ -223,9 +228,51 @@ const Dashboard = () => {
       } catch  {
       } finally {
         setLoading(false);
+        setStatsLoaded(true);
       }
     })();
   }, []);
+
+  const syncBooksAndRefreshStats = useCallback(async (forceRefresh = false) => {
+    setSyncingBooks(true);
+    setBookSyncMessage('Scanning GitHub repositories...');
+    try {
+      const result = await syncGitHubBooks({
+        forceRefresh,
+        onProgress: progress => {
+          const item = progress.currentItem ? `: ${progress.currentItem}` : '';
+          const totals = progress.candidateBooks
+            ? ` (${progress.processedBooks || 0}/${progress.candidateBooks})`
+            : '';
+          setBookSyncMessage(`${progress.phase || 'Scanning GitHub'}${totals}${item}`);
+        }
+      });
+      const refreshedStats = await fetchStats();
+      setStats(refreshedStats);
+      try {
+        localStorage.setItem(DASHBOARD_CACHE_KEY, JSON.stringify({ timestamp: Date.now(), stats: refreshedStats }));
+      } catch (_) {}
+
+      const scanErrors = result.scanErrors?.length || 0;
+      const importErrors = result.failures?.length || 0;
+      setBookSyncErrors([
+        ...(result.scanErrors || []).map(item => ({ source: item.source, error: item.error })),
+        ...(result.failures || []).map(item => ({ source: item.source, error: item.error }))
+      ].slice(0, 6));
+      setBookSyncMessage(
+        `Scanned ${result.scanned || 0} PDFs: ${result.imported || 0} imported, ${result.skipped || 0} skipped, ${scanErrors} repository errors, ${importErrors} import errors.`
+      );
+    } catch (error) {
+      setBookSyncErrors([]);
+      setBookSyncMessage(error?.message || 'Could not sync books from GitHub.');
+    } finally {
+      setSyncingBooks(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (statsLoaded) syncBooksAndRefreshStats(true);
+  }, [statsLoaded, syncBooksAndRefreshStats]);
 
   if (loading) {
     return <div className="admin-loading">Loading...</div>;
@@ -235,13 +282,20 @@ const Dashboard = () => {
     <Box className="overview-page" sx={{ padding: 0.5 }}>
       <Grid container spacing={0.5}>
         <Grid size={{ xs: 12 }}>
-          <Typography
-            className="overview-page-title"
-            variant="h5"
-            sx={{ color: '#e9edef', mb: 0.25, fontSize: '1.1rem' }}
-          >
-            Overview
-          </Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap', mb: 0.25 }}>
+            <Typography className="overview-page-title" variant="h5" sx={{ color: '#e9edef', fontSize: '1.1rem' }}>
+              Overview
+            </Typography>
+            <button type="button" className="btn" onClick={() => syncBooksAndRefreshStats(true)} disabled={syncingBooks}>
+              <FiGithub aria-hidden="true" /> {syncingBooks ? 'Syncing Books...' : 'Sync GitHub Books'}
+            </button>
+          </Box>
+          {bookSyncMessage && <Typography role="status" variant="caption" sx={{ color: '#8696a0', display: 'block', mb: 0.5 }}>{bookSyncMessage}</Typography>}
+          {bookSyncErrors.map((item, index) => (
+            <Typography key={`${item.source}-${index}`} variant="caption" sx={{ color: '#f15e6c', display: 'block', overflowWrap: 'anywhere' }}>
+              {item.source}: {item.error}
+            </Typography>
+          ))}
         </Grid>
 
         <Grid size={{ xs: 12 }}>

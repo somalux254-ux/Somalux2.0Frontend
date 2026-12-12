@@ -26,30 +26,31 @@ import { booksCache } from '../../utils/cacheManager';
 import { perfOptimizer } from '../../utils/performanceOptimizer';
 import { indexedDBCache } from '../../utils/indexedDBCache';
 import { fetchBooksOptimized } from '../../utils/optimizedQueries';
-import { getBookSignedUrl, getBookCoverUrl } from '../Admin/api';
+import { getBookSignedUrl } from '../Admin/api';
+import { highlightSearchText } from './bookPanelUtils';
+import { BookCoverImage } from './BookCoverImage';
 import { fetchCategories } from '../Category/categoryApi';
 import { syncGitHubBooks } from '../Admin/githubFolderImportApi';
 import { popBackAction, pushBackAction } from '../Services/backNavigation';
 import { mergeBookCategories } from '../Category/defaultBookCategories';
-const highlightSearchText = (text, searchText) => {
-  const value = String(text || '');
-  const query = String(searchText || '').trim();
-  if (!query) return value;
+import { BookPanelControls } from './BookPanelControls';
+import { BookPanelShelf } from './BookPanelShelf';
+import { BookSectorPage } from './BookSectorPage';
+import { BookDetailsModal } from './BookDetailsModal';
 
-  const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const parts = value.split(new RegExp(`(${escapedQuery})`, 'ig'));
-  return parts.map((part, index) =>
-    part.toLowerCase() === query.toLowerCase()
-      ? <mark key={`${part}-${index}`} className="search-matchBKP">{part}</mark>
-      : part
-  );
-};
-
-export const BookPanel = ({ demoMode = false }) => {
+export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchChange, onFullPageChange = () => {} }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [books, setBooks] = useState([]);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [localSearchTerm, setLocalSearchTerm] = useState('');
+  const searchTerm = headerSearchTerm ?? localSearchTerm;
+  const searchTermRef = useRef(searchTerm);
+  searchTermRef.current = searchTerm;
+  const setSearchTerm = useCallback((value) => {
+    const nextTerm = typeof value === 'function' ? value(searchTermRef.current) : value;
+    setLocalSearchTerm(nextTerm);
+    onHeaderSearchChange?.(nextTerm);
+  }, [onHeaderSearchChange]);
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
@@ -75,6 +76,15 @@ export const BookPanel = ({ demoMode = false }) => {
   const [categoryRefreshVersion, setCategoryRefreshVersion] = useState(0);
   const [categories, setCategories] = useState([]);
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
+  const [activeSector, setActiveSector] = useState('all');
+  const [showSectorList, setShowSectorList] = useState(false);
+  const [showAllSectorPage, setShowAllSectorPage] = useState(false);
+  const [sectorBooks, setSectorBooks] = useState([]);
+  const [sectorLoading, setSectorLoading] = useState(false);
+  const [gridVisibleBookCount, setGridVisibleBookCount] = useState(8);
+  const [gridSortBy, setGridSortBy] = useState('default');
+  const gridListSentinelRef = useRef(null);
+  const shelfScrollSentinelRef = useRef(null);
   const categoryMenuRef = useRef(null);
   const initialBooksLoadRef = useRef(false);
   const syncedGitHubBooksForUserRef = useRef(null);
@@ -136,7 +146,7 @@ export const BookPanel = ({ demoMode = false }) => {
     }, 300); // 300ms debounce delay
 
     return () => clearTimeout(timer);
-  }, [searchTerm, user]);
+  }, [searchTerm, user, setSearchTerm]);
 
   useEffect(() => {
     let mounted = true;
@@ -283,23 +293,23 @@ export const BookPanel = ({ demoMode = false }) => {
 
   // Map a Supabase row to current UI shape
   const mapRowToUi = useCallback((row) => {
-    
+
     // Improved "New" badge logic
     const isNew = (() => {
       const created = row.created_at ? new Date(row.created_at) : null;
       if (!created) return false;
-      
+
       const daysSinceCreation = (Date.now() - created.getTime()) / (1000 * 60 * 60 * 24);
-      
+
       // Not new if older than 14 days
       if (daysSinceCreation > 14) return false;
-      
+
       // Within 7 days - always show as new
       if (daysSinceCreation <= 7) return true;
-      
+
       return true;
     })();
-    
+
     // Use actual rating from database (0 for new books without ratings)
     const rating = row.rating !== null && row.rating !== undefined ? row.rating : 0;
     const filePath = row.file_url || '';
@@ -335,43 +345,54 @@ export const BookPanel = ({ demoMode = false }) => {
 
     const request = (async () => {
     try {
+      const replacePage = (pageBooks) => {
+        if (page === 1) {
+          setBooks(pageBooks);
+          return;
+        }
+        const start = (page - 1) * BOOKS_PER_PAGE;
+        setBooks(current => {
+          const next = [...current];
+          next.splice(start, BOOKS_PER_PAGE, ...pageBooks);
+          return next;
+        });
+      };
+
       // ⚡ TRIPLE-LAYER CACHE CHECK (memory → IndexedDB → network)
+      let cachedPage = null;
       if (!forceRefresh) {
         // Layer 1: Memory cache (instant)
         const memCached = perfOptimizer.getMemoryCache(`books_page_${page}`);
         if (memCached && Array.isArray(memCached.books) && memCached.books.length > 0) {
-          setBooks(page === 1 ? memCached.books : prev => [...prev, ...memCached.books]);
-          setHasMore(memCached.hasMore ?? true);
-          setLoading(false);
-          return;
+          cachedPage = { data: memCached.books, hasMore: memCached.hasMore ?? true };
         }
 
         // Persistent local cache is checked before IndexedDB so repeat visits
         // can paint synchronously without waiting for the database to open.
-        const localEntry = getCachedPageEntry(page);
-        if (localEntry) {
-          setBooks(page === 1 ? localEntry.data : prev => [...prev, ...localEntry.data]);
-          setHasMore(localEntry.hasMore ?? localEntry.data.length >= BOOKS_PER_PAGE);
-          setLoading(false);
-          return;
+        if (!cachedPage) {
+          cachedPage = getCachedPageEntry(page);
         }
 
         // Layer 2: IndexedDB cache (very fast)
-        const idbBooks = await indexedDBCache.loadBooks(page);
-        if (idbBooks && idbBooks.length > 0) {
-          setBooks(page === 1 ? idbBooks : prev => [...prev, ...idbBooks]);
-          setHasMore(idbBooks.length >= BOOKS_PER_PAGE);
-          setLoading(false);
-          return;
+        if (!cachedPage) {
+          const idbBooks = await indexedDBCache.loadBooks(page);
+          if (idbBooks && idbBooks.length > 0) {
+            cachedPage = { data: idbBooks, hasMore: idbBooks.length >= BOOKS_PER_PAGE };
+          }
         }
 
+        if (cachedPage) {
+          replacePage(cachedPage.data);
+          setHasMore(cachedPage.hasMore ?? cachedPage.data.length >= BOOKS_PER_PAGE);
+          setLoading(false);
+        }
       }
 
       // Keep the current catalogue visible while refreshing it in the background.
-      setLoading(page === 1 && booksRef.current.length === 0);
+      setLoading(page === 1 && booksRef.current.length === 0 && !cachedPage);
 
       // 🚀 OPTIMIZED NETWORK FETCH (fastest queries)
-      
+
       // Fetch ALL books sorted by engagement (downloads, views, likes)
       // This ensures books are displayed by highest engagement dynamically
       const result = await withQueryTimeout(
@@ -379,7 +400,7 @@ export const BookPanel = ({ demoMode = false }) => {
         20000,
         'Book list query timed out while loading the library.'
       );
-      
+
       const { books: rows, hasMore: nextHasMore, error: fetchError } = result;
       if (fetchError) {
         throw new Error(fetchError);
@@ -388,31 +409,26 @@ export const BookPanel = ({ demoMode = false }) => {
       const mapped = (rows || []).map(r => mapRowToUi(r));
 
       // Update UI
-      if (page === 1) {
-        setBooks(mapped);
-      } else {
-        setBooks(prev => [...prev, ...mapped]);
-      }
+      replacePage(mapped);
 
       setHasMore(nextHasMore);
       if (updatePage) setCurrentPage(page);
 
       // 💾 SAVE TO ALL CACHE LAYERS
       const cacheData = { books: mapped, hasMore: nextHasMore };
-      
+
       // Memory cache (5 min TTL)
       perfOptimizer.setMemoryCache(`books_page_${page}`, cacheData, 5 * 60 * 1000);
-      
+
       // IndexedDB (24 hour TTL)
       await indexedDBCache.saveBooks(page, mapped, 24);
-      
+
       // LocalStorage
       setCachedPage(page, mapped, nextHasMore);
 
 
-      
     } catch (e) {
-      
+
 
       // Network error handling - modal disabled during startup
       try {
@@ -703,7 +719,7 @@ export const BookPanel = ({ demoMode = false }) => {
     } catch (err) {
       // Ignore malformed URL parameters.
     }
-  }, [location.search]);
+  }, [location.search, setSearchTerm]);
 
   // When a focused book id is provided via query param, ensure that book exists in local state.
   useEffect(() => {
@@ -807,16 +823,84 @@ export const BookPanel = ({ demoMode = false }) => {
     return result;
   }, [books, filteredByCategory, debouncedSearchTerm, activeFilter, sortBy, wishlist, categoryFilterId, focusedBookId, categories]);
 
+  const visibleSectorCategories = useMemo(() => (
+    categories.filter(category => category.name?.trim().toLowerCase() !== 'uncategorized')
+  ), [categories]);
+
+  const sectorGroups = useMemo(() => {
+    const categoryNames = new Map(visibleSectorCategories.map(category => [String(category.id), category.name]));
+    const groups = new Map();
+
+    books.forEach(book => {
+      const id = book.categoryId || 'uncategorized';
+      if (String(id) === 'uncategorized') return;
+
+      const name = categoryNames.get(String(id)) || book.genre || 'Other';
+      if (!groups.has(id)) groups.set(id, { id, name, books: [] });
+      groups.get(id).books.push(book);
+    });
+
+    return Array.from(groups.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [books, visibleSectorCategories]);
+
   const displayedBooks = useMemo(() => {
     const start = (currentPage - 1) * BOOKS_PER_PAGE;
     return filteredBooks.slice(start, start + BOOKS_PER_PAGE);
   }, [filteredBooks, currentPage]);
 
-  const selectedCategoryName = categoryFilterId
-    ? categories.find(category => String(category.id) === String(categoryFilterId))?.name || categoryFilterName || 'Category'
-    : '';
+  const shelfView = !searchTerm.trim() && !categoryFilterId && !focusedBookId && activeFilter === 'all' && sortBy === 'default';
 
-  // Server-side search fetch (paginated) to provide accurate results when searching
+  useEffect(() => {
+    if (!shelfView || (!showSectorList && !showAllSectorPage) || activeSector === 'all' || activeSector === 'popular') {
+      setSectorBooks([]);
+      setSectorLoading(false);
+      return undefined;
+    }
+
+    let active = true;
+    setSectorBooks([]);
+    setSectorLoading(true);
+    supabase
+      .from('books')
+      .select('id, title, author, description, category_id, cover_image_url, file_url, downloads_count, pages, rating, rating_count, created_at')
+      .eq('category_id', activeSector)
+      .order('created_at', { ascending: false })
+      .limit(1000)
+      .then(({ data, error }) => {
+        if (!active) return;
+        setSectorBooks(error ? [] : (data || []).map(mapRowToUi));
+      })
+      .catch(() => {
+        if (active) setSectorBooks([]);
+      })
+      .finally(() => {
+        if (active) setSectorLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [activeSector, mapRowToUi, shelfView, showAllSectorPage, showSectorList]);
+
+  const popularBooks = useMemo(() => (
+    [...books].sort((a, b) => (b.downloads || 0) - (a.downloads || 0) || (b.rating || 0) - (a.rating || 0))
+  ), [books]);
+  const selectedSectorBooks = activeSector === 'all'
+    ? filteredBooks
+    : activeSector === 'popular'
+      ? popularBooks
+      : sectorBooks.filter(book => String(book.categoryId) === String(activeSector));
+
+  const sortedSelectedSectorBooks = useMemo(() => {
+    const result = [...selectedSectorBooks];
+    if (gridSortBy === 'title') {
+      result.sort((a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' }));
+    } else if (gridSortBy === 'author') {
+      result.sort((a, b) => (a.author || '').localeCompare(b.author || '', undefined, { sensitivity: 'base' }));
+    } else if (gridSortBy === 'year') {
+      result.sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0));
+    }
+    return result;
+  }, [selectedSectorBooks, gridSortBy]);
+
   const fetchSearch = useCallback(async (term, page = 1) => {
     try {
       const cachedSearch = getSearchCachedPage(term, page);
@@ -860,7 +944,7 @@ export const BookPanel = ({ demoMode = false }) => {
       const uniqueRows = Array.from(new Map(allRows.map(row => [row.id, row])).values())
         .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
       const rows = uniqueRows.slice(from, to + 1);
-      
+
       const mapped = rows.slice(0, BOOKS_PER_PAGE).map(r => mapRowToUi(r));
 
       // Replace books with search results (only pages loaded)
@@ -947,7 +1031,115 @@ export const BookPanel = ({ demoMode = false }) => {
     if (grid) grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  // Note: No infinite scroll. Background fetch can still occur via realtime or manual triggers.
+  const handleLoadMore = async () => {
+    if (!hasMore || pageLoading || !requireAuth('load more books')) return;
+    setPageLoading(true);
+    try {
+      await fetchAll(false, currentPage + 1);
+    } finally {
+      setPageLoading(false);
+    }
+  };
+
+  const scrollSelectedSectorIntoView = (sectorId) => {
+    requestAnimationFrame(() => {
+      const tabs = document.querySelector('.book-sector-tabsBKP');
+      const tab = tabs
+        ? Array.from(tabs.querySelectorAll('[role="tab"]')).find((button) => {
+            if (sectorId === 'all') return button.textContent?.trim() === 'All';
+            if (sectorId === 'popular') return button.textContent?.trim() === 'Popular';
+            return String(button.dataset.sectorId || '') === String(sectorId);
+          })
+        : null;
+
+      tab?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+
+      if (sectorId !== 'all') {
+        const shelf = document.getElementById(`book-sector-shelf-${sectorId}`);
+        shelf?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      }
+    });
+  };
+
+  const activateSector = (sectorId, openGrid = false) => {
+    const normalizedSectorId = String(sectorId);
+
+    setSectorBooks([]);
+    setSectorLoading(normalizedSectorId !== 'all' && normalizedSectorId !== 'popular');
+    setActiveSector(normalizedSectorId);
+    setGridVisibleBookCount(8);
+    setShowSectorList(openGrid);
+    setShowAllSectorPage(false);
+    onFullPageChange(false);
+    scrollSelectedSectorIntoView(normalizedSectorId);
+  };
+
+  const handleSectorTabClick = (sectorId) => {
+    activateSector(sectorId, sectorId !== 'all');
+  };
+
+  const handleOpenSectorGrid = (sectorId) => {
+    activateSector(sectorId, true);
+  };
+
+  const handleOpenAllSectorPage = () => {
+    setSectorBooks([]);
+    setSectorLoading(false);
+    setActiveSector('all');
+    setShowSectorList(false);
+    setShowAllSectorPage(true);
+    setShowWishlist(false);
+    onFullPageChange(true);
+  };
+
+  const handleAllSectorPageSelect = (sectorId) => {
+    const normalizedSectorId = String(sectorId);
+    if (normalizedSectorId === 'all') {
+      handleOpenAllSectorPage();
+      return;
+    }
+
+    setSectorBooks([]);
+    setSectorLoading(normalizedSectorId !== 'popular');
+    setActiveSector(normalizedSectorId);
+    setShowSectorList(false);
+  };
+
+  const loadMoreBooksRef = useRef(null);
+  loadMoreBooksRef.current = handleLoadMore;
+
+  useEffect(() => {
+    setGridVisibleBookCount(8);
+  }, [activeSector, showSectorList]);
+
+  useEffect(() => {
+    const sentinel = gridListSentinelRef.current;
+    if (!showSectorList || !sentinel || !user || sectorLoading || pageLoading) return undefined;
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      if (gridVisibleBookCount < selectedSectorBooks.length) {
+        setGridVisibleBookCount(count => Math.min(count + 3, selectedSectorBooks.length));
+      } else if ((activeSector === 'all' || activeSector === 'popular') && hasMore) {
+        handleLoadMore();
+      }
+    }, { rootMargin: '240px 0px' });
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [activeSector, gridVisibleBookCount, hasMore, pageLoading, sectorLoading, selectedSectorBooks.length, showSectorList, user]);
+
+  useEffect(() => {
+    const sentinel = shelfScrollSentinelRef.current;
+    if (!shelfView || showSectorList || showAllSectorPage || !sentinel || !user || !hasMore || pageLoading) return undefined;
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) loadMoreBooksRef.current?.();
+    }, { rootMargin: '240px 0px' });
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, pageLoading, shelfView, showAllSectorPage, showSectorList, user]);
 
   const viewBookDetails = async (book) => {
     if (!requireAuth('view')) return;
@@ -955,19 +1147,7 @@ export const BookPanel = ({ demoMode = false }) => {
     setWelcomeMessage(false);
 
     // Warm the signed URL while the details modal is open so Read is immediate.
-    getBookSignedUrl(book.id)
-      .then(signedUrl => {
-        setSelectedBook(prev => prev?.id === book.id ? { ...prev, downloadUrl: signedUrl } : prev);
-      })
-      .catch(error => {
-      });
-
-  };
-
-  const handleSortChange = (sortType) => {
-    setSortBy(sortType);
-    setCurrentPage(1);
-    setWelcomeMessage(false);
+    getBookSignedUrl(book.id);
   };
 
   const toggleFilters = () => {
@@ -981,6 +1161,12 @@ export const BookPanel = ({ demoMode = false }) => {
     setWelcomeMessage(false);
   };
 
+  const handleSortChange = (sort) => {
+    setSortBy(sort);
+    setShowFilters(false);
+    setCurrentPage(1);
+  };
+
   const closeDetails = () => {
     setSelectedBook(null);
   };
@@ -992,6 +1178,11 @@ export const BookPanel = ({ demoMode = false }) => {
     setCurrentPage(1);
     navigate('/BookManagement', { replace: true });
   };
+
+  const handleBackFromAllSectorPage = useCallback(() => {
+    setShowAllSectorPage(false);
+    onFullPageChange(false);
+  }, [onFullPageChange]);
 
   const handleCategoryFilterChange = (event) => {
     const categoryId = event.target.value;
@@ -1009,20 +1200,32 @@ export const BookPanel = ({ demoMode = false }) => {
     setCategoryMenuOpen(false);
   };
 
+  const selectedCategoryName = categoryFilterId
+    ? categories.find(category => String(category.id) === String(categoryFilterId))?.name || categoryFilterName || 'Category'
+    : '';
+
   const handleNativeBack = useCallback(() => {
     if (isReaderOpen) {
       closeReaderView();
       return;
     }
-    setSelectedBook(null);
-  }, [closeReaderView, isReaderOpen]);
+    if (selectedBook) {
+      setSelectedBook(null);
+      return;
+    }
+    if (showAllSectorPage) {
+      handleBackFromAllSectorPage();
+      return;
+    }
+    if (showSectorList) setShowSectorList(false);
+  }, [closeReaderView, handleBackFromAllSectorPage, isReaderOpen, selectedBook, showAllSectorPage, showSectorList]);
 
   useEffect(() => {
-    if (!selectedBook && !isReaderOpen) return undefined;
+    if (!selectedBook && !isReaderOpen && !showSectorList && !showAllSectorPage) return undefined;
 
     pushBackAction(handleNativeBack);
     return () => popBackAction(handleNativeBack);
-  }, [handleNativeBack, selectedBook, isReaderOpen]);
+  }, [handleNativeBack, selectedBook, isReaderOpen, showSectorList, showAllSectorPage]);
 
   const requireAuth = (action) => {
     // Don't show modal while auth is loading - wait for verification
@@ -1070,10 +1273,65 @@ export const BookPanel = ({ demoMode = false }) => {
     return books.filter(book => wishlist.includes(book.id));
   }, [books, wishlist]);
 
+  const renderBookCard = (book) => (
+    <motion.div
+      key={book.id}
+      initial={isMounted ? { opacity: 0, y: 12 } : false}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.22 }}
+      layout
+    >
+      <div className="book-cardBKP" onClick={() => viewBookDetails(book)} tabIndex={0}>
+        <div className="badge-containerBKP" />
+        <BookCoverImage book={book} className="book-coverBKP" loading="lazy" decoding="async" />
+        <div className="card-contentBKP">
+          <h3 className="book-titleBKP">{highlightSearchText(book.title, debouncedSearchTerm)}</h3>
+          {typeof book.author === 'string'
+            && book.author.trim()
+            && !/^(unknown(?: author)?|n\/a|none|null)$/i.test(book.author.trim()) && (
+            <p className="book-authorBKP">by {highlightSearchText(book.author, debouncedSearchTerm)}</p>
+          )}
+          <div className="book-metaBKP" />
+        </div>
+      </div>
+    </motion.div>
+  );
+
+  const [populatedSectorIds, setPopulatedSectorIds] = useState(() => new Set());
+
+  useEffect(() => {
+    let active = true;
+
+    const loadPopulatedSectorIds = async () => {
+      const ids = new Set();
+      const pageSize = 1000;
+
+      for (let offset = 0; offset < 50000; offset += pageSize) {
+        const { data, error } = await supabase
+          .from('books')
+          .select('category_id')
+          .not('category_id', 'is', null)
+          .range(offset, offset + pageSize - 1);
+
+        if (error || !data?.length) break;
+        data.forEach(row => {
+          if (row.category_id != null) ids.add(String(row.category_id));
+        });
+        if (data.length < pageSize) break;
+      }
+
+      if (active) setPopulatedSectorIds(ids);
+    };
+
+    loadPopulatedSectorIds();
+    return () => { active = false; };
+  }, [categoryRefreshVersion]);
+
   return (
-    <div className="containerBKP">
+    <div className={`containerBKP${showAllSectorPage ? ' containerBKP--full-page' : ''}`}>
       {/* Ads Banner */}
-      
+
       {/* Inline overrides: compact horizontal padding for small screens */}
       <style>{`
         .containerBKP{padding-left:12px;padding-right:12px}
@@ -1227,12 +1485,17 @@ export const BookPanel = ({ demoMode = false }) => {
                   <span>All</span>
                   {!categoryFilterId && <FiCheck size={14} />}
                 </button>
-                {categories.map(category => (
+                {categories
+                  .filter(category => populatedSectorIds.has(String(category.id)))
+                  .slice()
+                  .sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }))
+                  .map(category => (
                   <button
                     type="button"
                     role="menuitem"
                     className={String(categoryFilterId) === String(category.id) ? 'is-selected' : ''}
                     key={category.id}
+                    data-sector-id={String(category.id)}
                     onClick={() => handleCategoryFilterChange({ target: { value: String(category.id) } })}
                   >
                     <span>{category.name}</span>
@@ -1311,6 +1574,7 @@ export const BookPanel = ({ demoMode = false }) => {
           onClick={() => setShowWishlist(!showWishlist)}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
+          aria-label={`Open wishlist with ${wishlist.length} books`}
         >
           <FiBookmark size={24} />
           <span className="wishlist-countBKP">{wishlist.length}</span>
@@ -1328,65 +1592,41 @@ export const BookPanel = ({ demoMode = false }) => {
           >
             <div className="wishlist-headerBKP">
               <h3 className="wishlist-titleBKP">Your Wishlist</h3>
-              <button className="wishlist-close-buttonBKP" onClick={() => setShowWishlist(false)}>
+              <button className="wishlist-close-buttonBKP" onClick={() => setShowWishlist(false)} aria-label="Close wishlist">
                 <FiX size={20} />
               </button>
             </div>
-
             <div className="wishlist-booksBKP">
-              {wishlistBooks.length > 0 ? (
-                wishlistBooks.map(book => (
-                  <div
-                    key={book.id}
-                    className="recommendation-itemBKP"
-                    onClick={() => {
-                      viewBookDetails(book);
-                      setShowWishlist(false);
-                    }}
-                  >
-                    <BookCoverImage book={book} className="rec-book-imgBKP" loading="lazy" decoding="async" />
-                    <div className="rec-book-infoBKP">
-                      <h4 className="rec-book-titleBKP">{book.title}</h4>
-                      <p className="rec-book-authorBKP">{book.author}</p>
-                      <p className="rec-reasonBKP">
-                        <FiBookmark size={12} color="#6366f1" /> In your wishlist
-                      </p>
-                    </div>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleWishlist(book.id);
-                      }}
-                      style={{
-                        position: 'absolute',
-                        top: '8px',
-                        right: '8px',
-                        background: 'rgba(239, 68, 68, 0.9)',
-                        border: 'none',
-                        borderRadius: '50%',
-                        width: '24px',
-                        height: '24px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: 'pointer',
-                        color: 'white'
-                      }}
-                    >
-                      <FiX size={14} />
-                    </button>
+              {wishlistBooks.length > 0 ? wishlistBooks.map(book => (
+                <div
+                  key={book.id}
+                  className="recommendation-itemBKP"
+                  onClick={() => {
+                    viewBookDetails(book);
+                    setShowWishlist(false);
+                  }}
+                >
+                  <BookCoverImage book={book} className="rec-book-imgBKP" loading="lazy" decoding="async" />
+                  <div className="rec-book-infoBKP">
+                    <h4 className="rec-book-titleBKP">{book.title}</h4>
+                    <p className="rec-book-authorBKP">{book.author}</p>
+                    <p className="rec-reasonBKP"><FiBookmark size={12} /> In your wishlist</p>
                   </div>
-                ))
-              ) : (
-                <div className="wishlist-emptyBKP">
-                  <FiBookmark size={40} color="#6366f1" />
-                  <p>Your wishlist is empty</p>
                   <button
-                    onClick={() => setShowWishlist(false)}
-                    className="browse-books-buttonBKP"
+                    onClick={event => {
+                      event.stopPropagation();
+                      toggleWishlist(book.id);
+                    }}
+                    aria-label={`Remove ${book.title} from wishlist`}
                   >
-                    Browse Books
+                    <FiX size={14} />
                   </button>
+                </div>
+              )) : (
+                <div className="wishlist-emptyBKP">
+                  <FiBookmark size={40} />
+                  <p>Your wishlist is empty</p>
+                  <button onClick={() => setShowWishlist(false)} className="browse-books-buttonBKP">Browse Books</button>
                 </div>
               )}
             </div>
@@ -1394,126 +1634,194 @@ export const BookPanel = ({ demoMode = false }) => {
         )}
       </AnimatePresence>
 
-      {displayedBooks.length === 0 && !loading && !pageLoading ? (
+      {(shelfView
+        ? false
+        : displayedBooks.length === 0) && !loading && !pageLoading ? (
         <div className="empty-stateBKP">
           <p>No books available right now.</p>
+        </div>
+      ) : shelfView ? (
+        <div className="book-sector-viewBKP">
+          {!showAllSectorPage && <>
+          <div className="book-sector-tab-rowBKP">
+            <nav className="book-sector-tabsBKP" role="tablist" aria-label="Book sectors">
+              <button
+                type="button"
+                role="tab"
+                className={activeSector === 'all' ? 'activeBKP' : ''}
+                aria-selected={activeSector === 'all'}
+                onClick={() => handleSectorTabClick('all')}
+              >
+                Books
+              </button>
+              {popularBooks.length > 0 && (
+                <button
+                  type="button"
+                  role="tab"
+                  className={activeSector === 'popular' ? 'activeBKP' : ''}
+                  aria-selected={activeSector === 'popular'}
+                  onClick={() => handleSectorTabClick('popular')}
+                >
+                  Popular
+                </button>
+              )}
+              {visibleSectorCategories
+                .filter(category => populatedSectorIds.has(String(category.id)))
+                .slice()
+                .sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }))
+                .map(category => (
+                  <button
+                    type="button"
+                    role="tab"
+                    key={category.id}
+                    data-sector-id={String(category.id)}
+                    className={String(activeSector) === String(category.id) ? 'activeBKP' : ''}
+                    aria-selected={String(activeSector) === String(category.id)}
+                    onClick={() => handleSectorTabClick(String(category.id))}
+                  >
+                    {category.name}
+                  </button>
+                ))}
+            </nav>
+            <button
+              type="button"
+              className="book-sector-moreBKP"
+              aria-label="Open all books"
+              title="More"
+              onClick={handleOpenAllSectorPage}
+            >
+              <FiChevronRight size={20} strokeWidth={2.5} aria-hidden="true" />
+            </button>
+          </div>
+          {!showSectorList && !showAllSectorPage && <div className="book-shelvesBKP">
+            {popularBooks.length > 0 && (
+            <section className={`book-shelfBKP${activeSector === 'popular' ? ' book-shelfBKP--active' : ''}`} id="book-sector-shelf-popular">
+              <div className="book-shelf-headingBKP">
+                <h3 className="book-shelf-titleBKP">Popular</h3>
+                <button
+                  type="button"
+                  className={`book-shelf-openBKP${activeSector === 'popular' ? ' activeBKP' : ''}`}
+                  aria-expanded={activeSector === 'popular'}
+                  onClick={() => handleOpenSectorGrid('popular')}
+                  aria-label="Open Popular books"
+                >
+                  <FiChevronRight size={18} strokeWidth={2.5} aria-hidden="true" />
+                </button>
+              </div>
+              <div className="book-shelf-rowBKP">
+                <AnimatePresence initial={false}>
+                  {popularBooks.map(renderBookCard)}
+                </AnimatePresence>
+              </div>
+            </section>
+            )}
+            {sectorGroups.map(group => (
+              <section className={`book-shelfBKP${String(activeSector) === String(group.id) ? ' book-shelfBKP--active' : ''}`} id={`book-sector-shelf-${group.id}`} key={group.id}>
+                <div className="book-shelf-headingBKP">
+                  <h3 className="book-shelf-titleBKP">{group.name}</h3>
+                  <button
+                    type="button"
+                    className={`book-shelf-openBKP${String(activeSector) === String(group.id) ? ' activeBKP' : ''}`}
+                    aria-expanded={String(activeSector) === String(group.id)}
+                    onClick={() => handleOpenSectorGrid(group.id)}
+                    aria-label={`Open ${group.name} books`}
+                  >
+                    <FiChevronRight size={18} strokeWidth={2.5} aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="book-shelf-rowBKP">
+                  <AnimatePresence initial={false}>
+                    {group.books.map(renderBookCard)}
+                  </AnimatePresence>
+                </div>
+              </section>
+            ))}
+            {pageLoading && (
+              <div className="book-sector-loadingBKP" role="status" aria-label="Loading more books">
+                <span className="book-loading-spinnerBKP" aria-hidden="true" />
+              </div>
+            )}
+            {user && hasMore && <div className="book-scroll-sentinelBKP" ref={shelfScrollSentinelRef} aria-hidden="true" />}
+          </div>}
+          </>}
+          {showSectorList && (
+            <section className="book-sector-expandedBKP">
+              {activeSector === 'all' && (
+                <div className="book-sector-sortBKP">
+                  <label htmlFor="sector-grid-sort">Sort</label>
+                  <select
+                    id="sector-grid-sort"
+                    value={gridSortBy}
+                    onChange={event => {
+                      setGridSortBy(event.target.value);
+                      setGridVisibleBookCount(8);
+                    }}
+                  >
+                    <option value="default">Default</option>
+                    <option value="title">Title (A-Z)</option>
+                    <option value="author">Author (A-Z)</option>
+                    <option value="year">Year (Newest)</option>
+                  </select>
+                </div>
+              )}
+              <div className="gridBKP">
+                <AnimatePresence initial={false}>
+                  {sortedSelectedSectorBooks.slice(0, gridVisibleBookCount).map(renderBookCard)}
+                </AnimatePresence>
+                {!sectorLoading && selectedSectorBooks.length === 0 && <p>No books in this sector.</p>}
+                {sectorLoading && <div className="book-sector-loadingBKP">Loading books...</div>}
+                {pageLoading && (
+                  <div className="book-sector-loadingBKP" role="status" aria-label="Loading more books">
+                    <span className="book-loading-spinnerBKP" aria-hidden="true" />
+                  </div>
+                )}
+                {user && (hasMore || gridVisibleBookCount < selectedSectorBooks.length) && (
+                  <div className="book-scroll-sentinelBKP" ref={gridListSentinelRef} aria-hidden="true" />
+                )}
+              </div>
+            </section>
+          )}
+          {showAllSectorPage && (
+            <BookSectorPage
+              activeSector={activeSector}
+              categories={visibleSectorCategories.filter(category => populatedSectorIds.has(String(category.id)))}
+              selectedSectorBooks={selectedSectorBooks}
+              sectorLoading={sectorLoading}
+              pageLoading={pageLoading}
+              hasMore={hasMore}
+              user={user}
+              onBack={handleBackFromAllSectorPage}
+              onSelectSector={handleAllSectorPageSelect}
+              onSelectBook={viewBookDetails}
+              onLoadMore={handleLoadMore}
+            />
+          )}
         </div>
       ) : (
         <>
           <div className="gridBKP">
             <AnimatePresence initial={false}>
-              {displayedBooks.map((book, index) => {
-                if (index < 0) {
-                  return (
-                    <React.Fragment key={`ad-position-${index}`}>
-                      {/* Grid Ad */}
-                      <motion.div
-                        key="grid-ad-0"
-                        initial={isMounted ? { opacity: 0, y: 12 } : false}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.22 }}
-                        layout
-                      >
-                        <div className="book-cardBKP">
-                        </div>
-                      </motion.div>
-                      
-                      {/* Current Book */}
-                      <motion.div
-                      key={book.id}
-                      initial={isMounted ? { opacity: 0, y: 12 } : false}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.22 }}
-                      layout
-                    >
-                    <div
-                      className="book-cardBKP"
-                      onClick={() => viewBookDetails(book)}
-                      tabIndex={0}
-                      style={{ position: 'relative' }}
-                    >
-                      <div className="badge-containerBKP">
-                      </div>
-
-                      <BookCoverImage book={book} className="book-coverBKP" loading="lazy" decoding="async" />
-
-                        <div className="card-contentBKP">
-                          <h3 className="book-titleBKP">{highlightSearchText(book.title, debouncedSearchTerm)}</h3>
-                          <p className="book-authorBKP">by {highlightSearchText(book.author, debouncedSearchTerm)}</p>
-
-                          <div className="book-metaBKP">
-                          </div>
-                        </div>
-
-                      </div>
-                    </motion.div>
-                  </React.Fragment>
-                  );
-                }
-                
-                // For all other indices, render the book normally
-                return (
-                  <motion.div
-                    key={book.id}
-                    initial={isMounted ? { opacity: 0, y: 12 } : false}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.22 }}
-                    layout
-                  >
-                    <div
-                      className="book-cardBKP"
-                      onClick={() => viewBookDetails(book)}
-                      tabIndex={0}
-                    >
-                      <div className="badge-containerBKP">
-                      </div>
-
-                      <BookCoverImage book={book} className="book-coverBKP" loading="lazy" decoding="async" />
-
-                      <div className="card-contentBKP">
-                        <h3 className="book-titleBKP">{highlightSearchText(book.title, debouncedSearchTerm)}</h3>
-                        <p className="book-authorBKP">by {highlightSearchText(book.author, debouncedSearchTerm)}</p>
-
-                        <div className="book-metaBKP">
-                        </div>
-                      </div>
-
-                    </div>
-                  </motion.div>
-                );
-              })}
+              {displayedBooks.map(renderBookCard)}
             </AnimatePresence>
           </div>
-
-          {(() => {
-            if (currentPage === 1 && displayedBooks.length < BOOKS_PER_PAGE) return null;
-
-            return (
-              <div>
-                <div className="book-pagination-actions" style={{ marginTop: 10 }}>
-                  <button
-                    className="btn book-pagination-button"
-                    disabled={currentPage <= 1}
-                    onClick={() => handlePageChange(currentPage - 1)}
-                  >
-                    <FiChevronLeft size={16} aria-hidden="true" /> Prev
-                  </button>
-
-                  <button
-                    className="btn book-pagination-button"
-                    disabled={!hasMore}
-                    onClick={() => handlePageChange(currentPage + 1)}
-                  >
-                    Next <FiChevronRight size={16} aria-hidden="true" />
-                  </button>
-                </div>
-
-              </div>
-            );
-          })()}
+          {!(currentPage === 1 && displayedBooks.length < BOOKS_PER_PAGE) && (
+            <div className="book-pagination-actions" style={{ marginTop: 10 }}>
+              <button
+                className="btn book-pagination-button"
+                disabled={currentPage <= 1}
+                onClick={() => handlePageChange(currentPage - 1)}
+              >
+                <FiChevronLeft size={16} aria-hidden="true" /> Prev
+              </button>
+              <button
+                className="btn book-pagination-button"
+                disabled={!hasMore}
+                onClick={() => handlePageChange(currentPage + 1)}
+              >
+                Next <FiChevronRight size={16} aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </>
       )}
 
@@ -1564,69 +1872,38 @@ export const BookPanel = ({ demoMode = false }) => {
                     onDownloadStart={async () => {
                       if (!requireAuth('download')) return false;
 
-                      // Log per-user download (analytics) - with better error handling
+
+
+
+
+
+
                       try {
-                        if (user && selectedBook && selectedBook.id) {
-                          const downloadRecord = {
+                        if (user?.id && selectedBook?.id) {
+                          await supabase.from('book_downloads').insert([{
                             user_id: user.id,
                             book_id: selectedBook.id,
                             downloaded_at: new Date().toISOString(),
                             user_agent: navigator.userAgent || 'unknown'
-                          };
+                          }]);
 
-                          const { error } = await supabase
-                            .from('book_downloads')
-                            .insert([downloadRecord])
-                            .select();
-
-                          if (error) {
-                        } else {
-                          
-                          // Increment count using the SQL function (bypasses RLS)
                           try {
                             const { data: result, error: rpcError } = await supabase
                               .rpc('increment_book_downloads', { p_book_id: selectedBook.id });
-                            
-                            if (rpcError) {
-                              
-                              // Fallback: direct update
-                              const { data: bookData } = await supabase
-                                .from('books')
-                                .select('downloads_count')
-                                .eq('id', selectedBook.id)
-                                .single();
-                              
-                              const currentCount = bookData?.downloads_count || 0;
-                              const newCount = currentCount + 1;
-                              
-                              const { error: updateError } = await supabase
-                                .from('books')
-                                .update({ downloads_count: newCount })
-                                .eq('id', selectedBook.id);
-                              
-                              if (updateError) {
-                              } else {
-                                setSelectedBook(prev => ({
-                                  ...prev,
-                                  downloads_count: newCount
-                                }));
-                              }
-                            } else {
+
+                            if (!rpcError) {
                               const newCount = result || (selectedBook.downloads_count || 0) + 1;
-                              setSelectedBook(prev => ({
-                                ...prev,
-                                downloads_count: newCount
-                              }));
+                              setSelectedBook(prev => ({ ...prev, downloads_count: newCount }));
                             }
-                          } catch  {
+                          } catch {
+                            // Download should continue even if analytics fails.
                           }
                         }
+                        return true;
+                      } catch {
+                        return true;
                       }
-                    } catch  {
-                    }
-
-                    return true;
-                  }}
+                    }}
                   />)}
                   <button
                     onClick={() => toggleWishlist(selectedBook.id)}
@@ -1672,54 +1949,4 @@ export const BookPanel = ({ demoMode = false }) => {
       />
     </div>
   );
-};
-
-const BookCoverImage = ({ book, className = 'book-coverBKP', loading = 'lazy', decoding = 'async', style }) => {
-  const [source, setSource] = useState(() => book?.bookImage || makeTitledCoverFallback(book?.title, book?.author));
-
-  useEffect(() => {
-    let active = true;
-    const fallback = makeTitledCoverFallback(book?.title, book?.author);
-    if (book?.bookImage) {
-      setSource(book.bookImage);
-      return () => { active = false; };
-    }
-
-    setSource(fallback);
-    if (!book?.id) return () => { active = false; };
-
-    getBookCoverUrl(book.id)
-      .then(url => { if (active) setSource(url); })
-      .catch(() => { if (active) setSource(fallback); });
-
-    return () => { active = false; };
-  }, [book?.id, book?.bookImage, book?.title, book?.author]);
-
-  const handleImageError = () => {
-    if (book?.bookImage && source === book.bookImage && book?.id) {
-      getBookCoverUrl(book.id)
-        .then(setSource)
-        .catch(() => setSource(makeTitledCoverFallback(book.title, book.author)));
-      return;
-    }
-    setSource(makeTitledCoverFallback(book?.title, book?.author));
-  };
-
-  return (
-    <img
-      src={source}
-      alt={book?.title || 'Book cover'}
-      className={className}
-      loading={loading}
-      decoding={decoding}
-      style={style}
-      onError={handleImageError}
-    />
-  );
-};
-
-const makeTitledCoverFallback = (title, author) => {
-  const safeTitle = String(title || 'SomaLux Book').replace(/[&<>"']/g, '');
-  const safeAuthor = String(author || 'SomaLux Library').replace(/[&<>"']/g, '');
-  return `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 840'%3E%3Crect width='600' height='840' fill='%231d5a45'/%3E%3Crect x='28' y='28' width='544' height='784' fill='none' stroke='%23ffffff' stroke-opacity='.22' stroke-width='3'/%3E%3Ctext x='300' y='350' text-anchor='middle' fill='%23e9fff7' font-family='Arial' font-size='46' font-weight='700'%3E${encodeURIComponent(safeTitle).slice(0, 120)}%3C/text%3E%3Ctext x='300' y='650' text-anchor='middle' fill='%23b9dacf' font-family='Arial' font-size='24'%3E${encodeURIComponent(safeAuthor).slice(0, 100)}%3C/text%3E%3C/svg%3E`;
 };

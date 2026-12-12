@@ -2,6 +2,12 @@ import { getBackendOrigin } from './api';
 import { supabase } from '../Books/supabaseClient';
 
 const ENDPOINT = '/api/admin/github-folder-import';
+const ACCOUNT_REQUEST_TIMEOUT_MS = 12000;
+const ACCOUNT_RETRY_DELAYS_MS = [500, 1500];
+
+function wait(ms) {
+  return new Promise(resolve => window.setTimeout(resolve, ms));
+}
 
 async function getAccessToken(forceRefresh = false) {
   const { data, error } = await supabase.auth.getSession();
@@ -22,23 +28,34 @@ async function getAccessToken(forceRefresh = false) {
   return refreshed.session.access_token;
 }
 
-async function request(path, { method = 'GET', body } = {}) {
-  return authenticatedRequest(path, { method, body });
+async function request(path, { method = 'GET', body, timeoutMs } = {}) {
+  return authenticatedRequest(path, { method, body, timeoutMs });
 }
 
-async function authenticatedRequest(path, { method = 'GET', body } = {}, allowRetry = true) {
+async function authenticatedRequest(path, { method = 'GET', body, timeoutMs } = {}, allowRetry = true) {
   const token = await getAccessToken(!allowRetry);
-  const response = await fetch(`${getBackendOrigin()}${ENDPOINT}${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
+  const controller = timeoutMs ? new AbortController() : null;
+  const timeoutId = controller ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
+  let response;
+  try {
+    response = await fetch(`${getBackendOrigin()}${ENDPOINT}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+  } catch (error) {
+    if (error.name === 'AbortError') throw new Error('The backend did not respond in time.');
+    throw error;
+  } finally {
+    if (timeoutId) window.clearTimeout(timeoutId);
+  }
   const result = await response.json().catch(() => ({}));
   if (response.status === 401 && allowRetry) {
-    return authenticatedRequest(path, { method, body }, false);
+    return authenticatedRequest(path, { method, body, timeoutMs }, false);
   }
   if (!response.ok) {
     const error = new Error(result.error || `Upload request failed (${response.status}).`);
@@ -53,7 +70,28 @@ export function createFolderImportSession(values) {
 }
 
 export function getFolderImportAccounts() {
-  return request('/accounts');
+  return loadFolderImportAccounts();
+}
+
+export function registerExistingPastPaperRepository(values) {
+  return request('/register-existing-papers', { method: 'POST', body: values });
+}
+
+async function loadFolderImportAccounts() {
+  let lastError;
+  for (let attempt = 0; attempt <= ACCOUNT_RETRY_DELAYS_MS.length; attempt += 1) {
+    try {
+      const result = await request('/accounts', { timeoutMs: ACCOUNT_REQUEST_TIMEOUT_MS });
+      if (!Array.isArray(result.accounts)) throw new Error('The backend returned invalid GitHub account data.');
+      return result;
+    } catch (error) {
+      lastError = error;
+      const retryable = !Number.isInteger(error.status) || error.status === 429 || error.status >= 500;
+      if (!retryable || attempt === ACCOUNT_RETRY_DELAYS_MS.length) break;
+      await wait(ACCOUNT_RETRY_DELAYS_MS[attempt]);
+    }
+  }
+  throw new Error(`Could not verify GitHub accounts: ${lastError?.message || 'backend unavailable'}`);
 }
 
 export async function syncGitHubBooks({ forceRefresh = false, onProgress } = {}) {

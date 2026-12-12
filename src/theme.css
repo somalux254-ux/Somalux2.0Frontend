@@ -204,7 +204,7 @@ table {
 [data-theme="light"] .book-management,
 [data-theme="light"] .book-management .file-converter-content-convert,
 [data-theme="light"] .book-management .containerBKP {
-  background: #ffffff !important;
+  background: var(--bg-main) !important;
 }
 
 [data-theme="light"] .book-management-header,
@@ -240,7 +240,7 @@ table {
 
 [data-theme="light"] .book-management .file-converter-content-convert,
 [data-theme="light"] .book-management .containerBKP,
-[data-theme="light"] .book-management .book-cardBKP,
+[data-theme="light"] .containerBKP .book-cardBKP,
 [data-theme="light"] .book-management .search-containerBKP,
 [data-theme="light"] .book-management .details-containerBKP,
 [data-theme="light"] .book-management .stats-containerBKP {
@@ -249,23 +249,23 @@ table {
   border-color: var(--border-muted) !important;
 }
 
-[data-theme="light"] .book-management .book-cardBKP {
-  background-color: #ffffff !important;
-  border: 0.5px solid #c7d1d6 !important;
+[data-theme="light"] .containerBKP .book-cardBKP {
+  background-color: #151f25 !important;
+  border: 0 !important;
   box-shadow: 0 2px 8px rgba(23, 32, 39, 0.08) !important;
 }
 
-[data-theme="light"] .book-management .titleBKP,
-[data-theme="light"] .book-management .subtitleBKP,
-[data-theme="light"] .book-management .book-cardBKP,
-[data-theme="light"] .book-management .book-cardBKP * {
-  color: var(--text-primary) !important;
+[data-theme="light"] .containerBKP .titleBKP,
+[data-theme="light"] .containerBKP .subtitleBKP,
+[data-theme="light"] .containerBKP .book-cardBKP,
+[data-theme="light"] .containerBKP .book-cardBKP * {
+  color: #e9edef !important;
 }
 
-[data-theme="light"] .book-management .book-cardBKP .subtitleBKP,
-[data-theme="light"] .book-management .book-cardBKP .text-muted,
-[data-theme="light"] .book-management .book-cardBKP small {
-  color: var(--text-secondary) !important;
+[data-theme="light"] .containerBKP .book-cardBKP .subtitleBKP,
+[data-theme="light"] .containerBKP .book-cardBKP .text-muted,
+[data-theme="light"] .containerBKP .book-cardBKP small {
+  color: #aeb8bf !important;
 }
 
 [data-theme="light"] .book-management .file-converter-content-convert[data-active-tab="chatme"] {
@@ -275,7 +275,7 @@ table {
 [data-theme="dark"] .book-management .file-converter-content-convert,
 [data-theme="dark"] .book-management .containerBKP,
 [data-theme="dark"] .book-management .gridBKP,
-[data-theme="dark"] .book-management .book-cardBKP,
+[data-theme="dark"] .containerBKP .book-cardBKP,
 [data-theme="dark"] .book-management .search-containerBKP,
 [data-theme="dark"] .book-management .details-containerBKP,
 [data-theme="dark"] .book-management .stats-containerBKP,
@@ -283,6 +283,7 @@ table {
   background-color: var(--bg-primary) !important;
 }
 
-[data-theme="dark"] .book-management .book-cardBKP {
-  border: 0.5px solid #2a3942 !important;
+[data-theme="dark"] .containerBKP .book-cardBKP {
+  background-color: #151f25 !important;
+  border: 0 !important;
 }

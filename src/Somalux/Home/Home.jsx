@@ -3,13 +3,11 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { BookPanel } from "../Books/BookPanel";
 import { PaperPanel } from "../PastPapers/Pastpapers";
 import { Profile } from '../UserProfile/Profile';
-import VerificationBadge from "../Admin/VerificationBadge";
-import { supabase } from '../Books/supabaseClient';
+import { FiX } from 'react-icons/fi';
 import './Home.css';
 
-const useBookManagementInteractions = ({ activeTab, isBooksOrExamsPage, navigate }) => {
-  const [isScrolled, setIsScrolled] = useState(false);
-  const tabSwipeStartRef = useRef(null);
+const useBookManagementInteractions = ({ activeTab, isBooksOrExamsPage }) => {
+  const isHeaderHidden = false;
   const tabContentRef = useRef(null);
   const previousActiveTabRef = useRef(activeTab);
 
@@ -25,65 +23,6 @@ const useBookManagementInteractions = ({ activeTab, isBooksOrExamsPage, navigate
     const root = document.getElementById('root');
     if (root) root.scrollTop = 0;
   }, [activeTab, isBooksOrExamsPage]);
-
-  useEffect(() => {
-    const content = tabContentRef.current;
-    if (!content || !isBooksOrExamsPage) return undefined;
-
-    const handlePointerDown = (event) => {
-      if (event.pointerType === 'mouse' && event.button !== 0) {
-        tabSwipeStartRef.current = null;
-        return;
-      }
-      if (event.target.closest('input, textarea, select, button, a, [data-disable-tab-swipe]')) {
-        tabSwipeStartRef.current = null;
-        return;
-      }
-
-      tabSwipeStartRef.current = {
-        x: event.clientX,
-        y: event.clientY,
-        activeTab,
-        pointerId: event.pointerId,
-      };
-
-      try {
-        content.setPointerCapture(event.pointerId);
-      } catch (_) {
-        // Pointer capture may not be available in every embedded browser.
-      }
-    };
-
-    const handlePointerUp = (event) => {
-      const start = tabSwipeStartRef.current;
-      tabSwipeStartRef.current = null;
-      if (!start || start.pointerId !== event.pointerId) return;
-
-      const deltaX = event.clientX - start.x;
-      const deltaY = event.clientY - start.y;
-      if (Math.abs(deltaX) < 50 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
-
-      if (deltaX < 0) {
-        navigate(start.activeTab === 'books' ? '/BookManagement/pastpapers' : '/BookManagement', { replace: false });
-      } else {
-        navigate(start.activeTab === 'pastpapers' ? '/BookManagement' : '/BookManagement/pastpapers', { replace: false });
-      }
-    };
-
-    const handlePointerCancel = () => {
-      tabSwipeStartRef.current = null;
-    };
-
-    content.addEventListener('pointerdown', handlePointerDown, { passive: true });
-    content.addEventListener('pointerup', handlePointerUp, { passive: true });
-    content.addEventListener('pointercancel', handlePointerCancel, { passive: true });
-
-    return () => {
-      content.removeEventListener('pointerdown', handlePointerDown);
-      content.removeEventListener('pointerup', handlePointerUp);
-      content.removeEventListener('pointercancel', handlePointerCancel);
-    };
-  }, [activeTab, isBooksOrExamsPage, navigate]);
 
   useEffect(() => {
     document.body.classList.add('book-page-no-scrollbar');
@@ -102,66 +41,15 @@ const useBookManagementInteractions = ({ activeTab, isBooksOrExamsPage, navigate
     };
   }, []);
 
-  useEffect(() => {
-    const handleScroll = () => setIsScrolled(window.scrollY > 10);
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  return { isScrolled, tabContentRef };
-};
-
-const useCurrentUserTier = () => {
-  const [currentUserTier, setCurrentUserTier] = useState('basic');
-
-  useEffect(() => {
-    let isMounted = true;
-
-    const fetchUserTier = async (user) => {
-      try {
-        const { data: profile, error } = await supabase
-          .from('profiles')
-          .select('subscription_tier')
-          .eq('id', user.id)
-          .single();
-
-        if (!isMounted) return;
-        if (error) {
-          setCurrentUserTier('basic');
-          return;
-        }
-        setCurrentUserTier(profile?.subscription_tier || 'basic');
-      } catch (error) {
-        if (isMounted) setCurrentUserTier('basic');
-      }
-    };
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (!isMounted) return;
-
-      if (!session?.user) {
-        setCurrentUserTier('basic');
-        return;
-      }
-
-      if (event === 'TOKEN_REFRESHED') return;
-      queueMicrotask(() => {
-        if (isMounted) fetchUserTier(session.user);
-      });
-    });
-
-    return () => {
-      isMounted = false;
-      subscription?.unsubscribe?.();
-    };
-  }, []);
-
-  return currentUserTier;
+  return { isHeaderHidden, tabContentRef };
 };
 
 export const BookManagement = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const [headerSearchTerm, setHeaderSearchTerm] = useState('');
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+  const [isAllSectorPageOpen, setIsAllSectorPageOpen] = useState(false);
 
   // Determine active tab from URL path
   const getActiveTabFromPath = () => {
@@ -179,8 +67,37 @@ export const BookManagement = () => {
 
   const activeTab = getActiveTabFromPath();
   const isBooksOrExamsPage = /^\/BookManagement(?:\/pastpapers)?\/?$/i.test(location.pathname);
-  const { isScrolled, tabContentRef } = useBookManagementInteractions({ activeTab, isBooksOrExamsPage, navigate });
-  const currentUserTier = useCurrentUserTier();
+  const { isHeaderHidden, tabContentRef } = useBookManagementInteractions({ activeTab, isBooksOrExamsPage });
+
+  // Detect active text input and viewport shrink so the bottom tabs hide while the mobile keyboard is open.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+
+    const updateKeyboardState = () => {
+      const activeElement = document.activeElement;
+      const isTextInput = activeElement?.matches('input, textarea, [contenteditable="true"]');
+      const viewportHeight = viewport?.height || window.innerHeight;
+      const keyboardSpace = Math.max(0, window.innerHeight - viewportHeight);
+      setIsKeyboardOpen(Boolean(isTextInput && keyboardSpace > 120));
+    };
+
+    const clearKeyboardState = () => {
+      window.requestAnimationFrame(() => setIsKeyboardOpen(false));
+    };
+
+    window.addEventListener('resize', updateKeyboardState);
+    viewport?.addEventListener('resize', updateKeyboardState);
+    document.addEventListener('focusin', updateKeyboardState);
+    document.addEventListener('focusout', clearKeyboardState);
+
+    updateKeyboardState();
+    return () => {
+      window.removeEventListener('resize', updateKeyboardState);
+      viewport?.removeEventListener('resize', updateKeyboardState);
+      document.removeEventListener('focusin', updateKeyboardState);
+      document.removeEventListener('focusout', clearKeyboardState);
+    };
+  }, []);
 
   // Render only the active tab component to avoid rendering all at once
   const renderActiveComponent = () => {
@@ -189,14 +106,18 @@ export const BookManagement = () => {
         case 'pastpapers':
           return (
             <React.Suspense fallback={<div style={{ padding: '20px', color: '#888' }}>Loading Past Papers...</div>}>
-              <PaperPanel />
+              <PaperPanel headerSearchTerm={headerSearchTerm} onHeaderSearchChange={setHeaderSearchTerm} />
             </React.Suspense>
           );
         case 'books':
         default:
           return (
             <React.Suspense fallback={<div style={{ padding: '20px', color: '#888' }}>Loading Books...</div>}>
-              <BookPanel />
+              <BookPanel
+                headerSearchTerm={headerSearchTerm}
+                onHeaderSearchChange={setHeaderSearchTerm}
+                onFullPageChange={setIsAllSectorPageOpen}
+              />
             </React.Suspense>
           );
       }
@@ -229,19 +150,54 @@ export const BookManagement = () => {
 
   // Check if chat is selected to hide header and tabs
   return (
-    <div className={`book-management ${isScrolled ? 'scrolled' : ''} ${location.state?.reopenAuth ? 'auth-returning' : ''}`}>
+    <div className={`book-management ${isHeaderHidden ? 'header-hidden' : ''} ${isKeyboardOpen ? 'keyboard-open' : ''} ${isAllSectorPageOpen ? 'all-sector-page-open' : ''} ${location.state?.reopenAuth ? 'auth-returning' : ''}`}>
       {/* Header */}
       <div className="book-management-header">
-          <div className="book-management-brand">
-            <h2 className="header-title">Somalux</h2>
-            <div className="book-management-premium-badge">
-              <VerificationBadge tier={currentUserTier} size="sm" showLabel={false} showTooltip={true} />
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div className="book-management-header-actions">
+            <button
+              type="button"
+              className="book-management-system-button"
+              aria-label="Somalux app"
+              title="Somalux app"
+              onClick={() => navigate('/')}
+            >
+              <img src="/Som144.png" alt="" aria-hidden="true" />
+            </button>
+            <div className="book-management-search is-open">
+                <input
+                  type="text"
+                  className="header-search-input"
+                  placeholder={activeTab === 'pastpapers' ? 'Search papers...' : 'Search books...'}
+                  aria-label={activeTab === 'pastpapers' ? 'Search papers' : 'Search books'}
+                  value={headerSearchTerm}
+                  onChange={(event) => setHeaderSearchTerm(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') setHeaderSearchTerm('');
+                    if (event.key === 'Enter') event.currentTarget.blur();
+                  }}
+                />
+                {headerSearchTerm && (
+                  <button
+                    type="button"
+                    className="header-search-close"
+                    aria-label="Clear search"
+                    title="Clear search"
+                    onClick={() => setHeaderSearchTerm('')}
+                  >
+                    <FiX size={17} aria-hidden="true" />
+                  </button>
+                )}
+                <span className="header-search-end-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round">
+                    <circle cx="9.5" cy="9.5" r="6.2" />
+                    <line x1="14" y1="14" x2="21.5" y2="21.5" />
+                  </svg>
+                </span>
+              </div>
             {/* Reusable Profile component */}
-            <Profile />
+            <div className="book-management-profile-actions">
+              <Profile />
+            </div>
           </div>
       </div>
 
@@ -251,6 +207,7 @@ export const BookManagement = () => {
           {tabs.map(tab => (
             <button
               key={tab.id}
+              type="button"
               data-tab-id={tab.id}
               className={`tool-button-convert ${activeTab === tab.id ? 'active-convert' : ''}`}
               onClick={() => navigateToTab(tab.id)}
@@ -258,7 +215,7 @@ export const BookManagement = () => {
               <span>{tab.label}</span>
             </button>
           ))}
-          </div>
+        </div>
       </div>
 
       {/* Main Content */}

@@ -44,8 +44,8 @@ export async function getPastPaperSignedUrl(paperId) {
 
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
-function makePastPapersCacheKey({ page, pageSize, search, universityId, faculty, sort, columns }) {
-  return `pastPapers:${page}:${pageSize}:${search || ''}:${universityId || ''}:${faculty || ''}:${(sort?.col)||''}:${(sort?.dir)||''}:${columns || 'full'}`;
+function makePastPapersCacheKey({ page, pageSize, search, universityId, faculty, sort, columns, unassignedOnly }) {
+  return `pastPapers:${page}:${pageSize}:${search || ''}:${universityId || ''}:${faculty || ''}:${unassignedOnly ? 'unassigned' : ''}:${(sort?.col)||''}:${(sort?.dir)||''}:${columns || 'full'}`;
 }
 
 export async function fetchPastPapers({ 
@@ -53,6 +53,7 @@ export async function fetchPastPapers({
   pageSize = 20, 
   search = '', 
   universityId = null,
+  unassignedOnly = false,
   faculty = null,
   sort = { col: 'created_at', dir: 'desc' },
   forceRefresh = false,
@@ -66,7 +67,7 @@ export async function fetchPastPapers({
   const to = from + pageSize - 1;
   
   
-  const cacheKey = makePastPapersCacheKey({ page, pageSize, search, universityId, faculty, sort, columns });
+  const cacheKey = makePastPapersCacheKey({ page, pageSize, search, universityId, faculty, sort, columns, unassignedOnly });
   if (!forceRefresh) {
     try {
       const cached = localStorage.getItem(cacheKey);
@@ -121,7 +122,9 @@ export async function fetchPastPapers({
       }
     }
 
-    if (universityId) {
+    if (unassignedOnly) {
+      query = query.is('university_id', null);
+    } else if (universityId) {
       query = query.eq('university_id', universityId);
     }
 
@@ -139,7 +142,7 @@ export async function fetchPastPapers({
       let finalUrl = paper.file_url;
       
       // Always regenerate from file_path to ensure correct URL
-      if (paper.file_path) {
+      if (paper.file_path && !String(paper.file_path).startsWith('github:') && !/^https?:\/\//i.test(paper.file_path)) {
         try {
           const publicUrlData = supabase.storage.from(PAST_PAPERS_BUCKET).getPublicUrl(paper.file_path);
           if (publicUrlData?.data?.publicUrl) {
@@ -174,10 +177,10 @@ export async function fetchPastPapers({
 
 export function clearPastPapersCache() {
   try {
-    for (let i = 0; i < localStorage.length; i++) {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
       const key = localStorage.key(i);
       if (!key) continue;
-      if (key.startsWith('pastPapers:') || key === 'universities:dropdown') {
+      if (key.startsWith('pastPapers:') || key.startsWith('universityExamPapers:') || key === 'universities:dropdown' || key === 'cachedUniversities') {
         try { localStorage.removeItem(key); } catch (e) {}
       }
     }
@@ -187,28 +190,49 @@ export function clearPastPapersCache() {
 }
 
 export async function uploadPastPaperFile(file) {
-  try {
-    const ext = file.name.split('.').pop();
-    const path = `${crypto.randomUUID()}.${ext}`;
-    const { data, error } = await supabase.storage
-      .from(PAST_PAPERS_BUCKET)
-      .upload(path, file, { 
-        cacheControl: '3600', 
-        upsert: false, 
-        contentType: file.type 
-      });
-    
-    if (error) {
-      throw new Error(`Failed to upload file to bucket '${PAST_PAPERS_BUCKET}': ${error.message}`);
-    }
-    
-    return { 
-      path: data.path, 
-      publicUrl: supabase.storage.from(PAST_PAPERS_BUCKET).getPublicUrl(data.path).data.publicUrl 
-    };
-  } catch (err) {
-    throw err;
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  let accessToken = sessionData?.session?.access_token;
+  if (!accessToken) {
+    const { data, error } = await supabase.auth.refreshSession();
+    if (error) throw error;
+    accessToken = data?.session?.access_token;
   }
+  if (!accessToken) throw new Error('Not authenticated');
+
+  const formData = new FormData();
+  formData.append('file', file, file.name);
+  const response = await fetch(`${getBackendOrigin()}/api/elib/pastpapers/upload-file`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: formData,
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || `Failed to upload past paper (${response.status})`);
+  return { path: result.path, publicUrl: result.publicUrl };
+}
+
+async function deleteUploadedPastPaperFile(filePath) {
+  if (!filePath) return;
+  if (!String(filePath).startsWith('github:past-papers/')) {
+    await supabase.storage.from(PAST_PAPERS_BUCKET).remove([filePath]);
+    return;
+  }
+
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const accessToken = sessionData?.session?.access_token;
+  if (!accessToken) throw new Error('Not authenticated');
+  const response = await fetch(`${getBackendOrigin()}/api/elib/pastpapers/file`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ filePath }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || `Failed to delete past paper (${response.status})`);
 }
 
 export async function checkDuplicatePastPaper({ universityId, faculty, unitCode, unitName, year }) {
@@ -314,6 +338,7 @@ export async function createPastPaperSubmission({ metadata, pdfFile }) {
   const payload = { 
     ...metadata, 
     file_path,
+    file_url: uploaded.publicUrl,
     title,
     status: 'pending'
   };
@@ -359,10 +384,7 @@ export async function updatePastPaper(id, { updates, newPdfFile, oldFilePath }) 
     
     // Try to delete old file
     if (oldFilePath) {
-      await supabase.storage
-        .from(PAST_PAPERS_BUCKET)
-        .remove([oldFilePath])
-        .catch(() => {});
+      await deleteUploadedPastPaperFile(oldFilePath).catch(() => {});
     }
   }
   
@@ -383,7 +405,7 @@ export async function deletePastPaper({ id, file_path }) {
     // First, fetch the past paper to get the file_url
     const { data: paperData, error: fetchError } = await supabase
       .from('past_papers')
-      .select('file_url')
+      .select('file_path, file_url')
       .eq('id', id)
       .single();
     
@@ -399,15 +421,10 @@ export async function deletePastPaper({ id, file_path }) {
     if (deleteError) throw deleteError;
 
     // Delete file from Supabase storage
-    const fileToDelete = file_path || paperData?.file_url;
+    const fileToDelete = file_path || paperData?.file_path || paperData?.file_url;
     
     if (fileToDelete) {
-      await supabase.storage
-        .from(PAST_PAPERS_BUCKET)
-        .remove([fileToDelete])
-        .catch((err) => {
-          // Don't throw - record is already deleted from DB
-        });
+      await deleteUploadedPastPaperFile(fileToDelete).catch(() => {});
     }
 
     try { clearPastPapersCache(); } catch (e) {}

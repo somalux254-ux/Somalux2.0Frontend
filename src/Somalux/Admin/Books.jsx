@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FiCheck, FiChevronDown, FiChevronLeft, FiChevronRight, FiFilter, FiSearch } from 'react-icons/fi';
+import { FiCheck, FiChevronDown, FiChevronLeft, FiChevronRight, FiSearch } from 'react-icons/fi';
 import { fetchBooks, deleteBook, updateBook, getBookCoverUrl } from './api';
 import { createCategory, fetchCategories } from '../Category/categoryApi';
 import { syncGitHubBooks } from './githubFolderImportApi';
@@ -146,8 +146,8 @@ const Books = ({ userProfile }) => {
   const [page, setPage] = useState(1);
   const [pageSize] = useState(23);
   const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [categories, setCategories] = useState([]);
-  const [categoryId, setCategoryId] = useState(null);
   const [sort, setSort] = useState({ col: 'created_at', dir: 'desc' });
   const [editingId, setEditingId] = useState(null);
   const [selectedIds, setSelectedIds] = useState(new Set());
@@ -159,9 +159,9 @@ const Books = ({ userProfile }) => {
   const [showCheckboxes, setShowCheckboxes] = useState(false);
   const [useCustomCategory, setUseCustomCategory] = useState(false);
   const [customCategory, setCustomCategory] = useState('');
-  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [syncingGitHub, setSyncingGitHub] = useState(false);
-  const filterMenuRef = useRef(null);
+  const searchFieldRef = useRef(null);
+  const searchInputRef = useRef(null);
   const githubSyncStartedRef = useRef(false);
   const loadRef = useRef(null);
 
@@ -181,8 +181,6 @@ const Books = ({ userProfile }) => {
         page, 
         pageSize, 
         search,
-        categoryId,
-        uncategorized: categoryId === 'uncategorized',
         sort
       };
       const { data, count: total } = await fetchBooks(fetchParams);
@@ -200,8 +198,6 @@ const Books = ({ userProfile }) => {
         page: 1, 
         pageSize: 10000, 
         search, 
-        categoryId,
-        uncategorized: categoryId === 'uncategorized',
         sort 
       };
       const { data } = await fetchBooks(fetchParams);
@@ -218,7 +214,7 @@ const Books = ({ userProfile }) => {
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, search, categoryId, sort.col, sort.dir, userProfile]);
+  }, [page, search, sort.col, sort.dir, userProfile]);
 
   useEffect(() => {
     fetchCategories().then(setCategories).catch(() => setCategories([]));
@@ -250,14 +246,8 @@ const Books = ({ userProfile }) => {
   }, [userProfile, isAdmin, showToast]);
 
   useEffect(() => {
-    const closeFilterMenu = (event) => {
-      if (filterMenuRef.current && !filterMenuRef.current.contains(event.target)) {
-        setFilterMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', closeFilterMenu);
-    return () => document.removeEventListener('mousedown', closeFilterMenu);
-  }, []);
+    if (searchOpen) searchInputRef.current?.focus();
+  }, [searchOpen]);
 
   useEffect(() => {
     if (!userProfile) return undefined;
@@ -430,8 +420,6 @@ const Books = ({ userProfile }) => {
           page: 1, 
           pageSize: 10000, 
           search,
-          categoryId,
-          uncategorized: categoryId === 'uncategorized',
           sort 
         });
         missingBooksMap = new Map(allSelectedBooks.map(p => [p.id, p]));
@@ -467,7 +455,7 @@ const Books = ({ userProfile }) => {
 
       cancelMultiEdit();
       setLoading(true);
-      const { data, count: total } = await fetchBooks({ page, pageSize, search, categoryId, uncategorized: categoryId === 'uncategorized', sort });
+      const { data, count: total } = await fetchBooks({ page, pageSize, search, sort });
       setRows(data);
       setCount(total);
       setLoading(false);
@@ -597,7 +585,7 @@ const Books = ({ userProfile }) => {
       setSelectedIds(new Set());
       setShowCheckboxes(false);
       setLoading(true);
-      const { data, count: total } = await fetchBooks({ page, pageSize, search, categoryId, uncategorized: categoryId === 'uncategorized', sort });
+      const { data, count: total } = await fetchBooks({ page, pageSize, search, sort });
       setRows(data);
       setCount(total);
       setLoading(false);
@@ -612,69 +600,34 @@ const Books = ({ userProfile }) => {
     setSort((s) => (s.col === col ? { col, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { col, dir: 'asc' }));
   };
 
-  const applyCategoryFilter = (value) => {
-    setPage(1);
-    setCategoryId(value || null);
-    setFilterMenuOpen(false);
-  };
-
-  const activeCategoryLabel = categoryId === 'uncategorized'
-    ? 'Uncategorized'
-    : categories.find(category => String(category.id) === String(categoryId))?.name || 'All categories';
-
   return (
     <div>
       <div className="panel books-panel">
         <div className="users-controls books-search-controls">
-          <div className="books-search-field">
-            <FiSearch style={{ position: 'absolute', left: 8, top: '50%', transform: 'translateY(-50%)', color: '#8696a0', fontSize: '14px' }} />
-            <input
-              type="search"
-              enterKeyHint="search"
-              placeholder="Search by title..."
-              value={search}
-              onChange={(e) => { setPage(1); setSearch(e.target.value); }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.currentTarget.blur();
-              }}
-              className="input books-search-input"
-            />
-          </div>
-          <div className="users-filter-menu books-category-filter" ref={filterMenuRef}>
+          <div ref={searchFieldRef} className={`books-search-field${searchOpen ? ' is-open' : ''}`}>
             <button
               type="button"
-              className={`users-filter-trigger${filterMenuOpen ? ' is-open' : ''}`}
-              onClick={() => setFilterMenuOpen((open) => !open)}
-              aria-expanded={filterMenuOpen}
-              aria-haspopup="menu"
-              aria-label="Filter books by category"
+              className="books-search-toggle"
+              aria-label={searchOpen ? 'Close book search' : 'Open book search'}
+              aria-expanded={searchOpen}
+              onClick={() => setSearchOpen(open => !open)}
             >
-              <FiFilter />
-              <span>{activeCategoryLabel}</span>
-              <FiChevronDown className="users-filter-chevron" />
+              <FiSearch aria-hidden="true" />
             </button>
-            {filterMenuOpen && (
-              <div className="users-filter-panel" role="menu">
-                <div className="users-filter-group">
-                  <div className="users-filter-heading">Category</div>
-                  {[
-                    { value: '', label: 'All categories' },
-                    { value: 'uncategorized', label: 'Uncategorized' },
-                    ...categories.map(category => ({ value: category.id, label: category.name }))
-                  ].map(option => (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={`users-filter-option${String(categoryId || '') === String(option.value) ? ' is-selected' : ''}`}
-                      onClick={() => applyCategoryFilter(option.value)}
-                      key={option.value || 'all-categories'}
-                    >
-                      <span>{option.label}</span>
-                      {String(categoryId || '') === String(option.value) && <FiCheck />}
-                    </button>
-                  ))}
-                </div>
-              </div>
+            {searchOpen && (
+              <input
+                ref={searchInputRef}
+                type="search"
+                enterKeyHint="search"
+                placeholder="Search by title..."
+                value={search}
+                onChange={(e) => { setPage(1); setSearch(e.target.value); }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.currentTarget.blur();
+                  if (e.key === 'Escape') setSearchOpen(false);
+                }}
+                className="input books-search-input"
+              />
             )}
           </div>
         </div>

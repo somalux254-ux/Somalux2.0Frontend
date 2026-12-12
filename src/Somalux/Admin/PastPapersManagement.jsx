@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { fetchPastPapers, deletePastPaper, updatePastPaper, getFaculties } from '../PastPapers/pastPapersApi';
+import { fetchPastPapers, deletePastPaper, updatePastPaper, getFaculties, getUniversitiesForDropdown } from '../PastPapers/pastPapersApi';
 import { useAdminUI } from './AdminUIContext';
 
 // Format timestamp to local time with timezone handling
@@ -31,6 +31,8 @@ const PastPapersManagement = ({ userProfile }) => {
   const [search, setSearch] = useState('');
   const [faculties, setFaculties] = useState([]);
   const [facultyFilter, setFacultyFilter] = useState(null);
+  const [universities, setUniversities] = useState([]);
+  const [universityFilter, setUniversityFilter] = useState('all');
   const [sort, setSort] = useState({ col: 'created_at', dir: 'desc' });
   const [editingId, setEditingId] = useState(null);
   const [selectedIds, setSelectedIds] = useState(new Set());
@@ -46,20 +48,24 @@ const PastPapersManagement = ({ userProfile }) => {
   const isAdmin = userProfile?.role === 'admin';
   const isEditor = userProfile?.role === 'editor';
   const totalPages = useMemo(() => Math.max(1, Math.ceil(count / pageSize)), [count, pageSize]);
+  const universityQuery = useMemo(() => ({
+    universityId: universityFilter !== 'all' && universityFilter !== 'unassigned' ? universityFilter : null,
+    unassignedOnly: universityFilter === 'unassigned'
+  }), [universityFilter]);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const { data, count: total } = await fetchPastPapers({ page, pageSize, search, faculty: facultyFilter, sort });
+      const { data, count: total } = await fetchPastPapers({ page, pageSize, search, faculty: facultyFilter, sort, ...universityQuery });
       setRows(data);
       setCount(total);
     } finally { setLoading(false); }
-  }, [page, pageSize, search, facultyFilter, sort]);
+  }, [page, pageSize, search, facultyFilter, sort, universityQuery]);
 
   // Fetch all paper IDs matching current filters (no pagination)
   const fetchAllMatchingIds = async () => {
     try {
-      const { data } = await fetchPastPapers({ page: 1, pageSize: 10000, search, faculty: facultyFilter, sort });
+      const { data } = await fetchPastPapers({ page: 1, pageSize: 10000, search, faculty: facultyFilter, sort, ...universityQuery });
       return new Set(data.map(item => item.id));
     } catch (error) {
       return new Set();
@@ -68,6 +74,7 @@ const PastPapersManagement = ({ userProfile }) => {
 
   useEffect(() => {
     (async () => { try { setFaculties(await getFaculties()); } catch {} })();
+    getUniversitiesForDropdown({ forceRefresh: true }).then(setUniversities);
   }, []);
 
   useEffect(() => {
@@ -90,7 +97,8 @@ const PastPapersManagement = ({ userProfile }) => {
     setEditingId(row.id);
     setEditDraft({
       faculty: row.faculty || '', unit_code: row.unit_code || '', unit_name: row.unit_name || '',
-      year: row.year || '', semester: row.semester || '', exam_type: row.exam_type || ''
+      year: row.year || '', semester: row.semester || '', exam_type: row.exam_type || '',
+      university_id: row.university_id || ''
     });
     setNewPdf(null);
     setUseCustomFaculty(false);
@@ -207,12 +215,13 @@ const PastPapersManagement = ({ userProfile }) => {
       let missingPapersMap = new Map();
       
       if (missingIds.length > 0) {
-        const { data: allSelectedPapers } = await fetchPastPapers({ 
+        const { data: allSelectedPapers } = await fetchPastPapers({
           page: 1, 
           pageSize: 10000, 
           search, 
           faculty: facultyFilter, 
-          sort 
+          sort,
+          ...universityQuery
         });
         missingPapersMap = new Map(allSelectedPapers.map(p => [p.id, p]));
       }
@@ -250,7 +259,7 @@ const PastPapersManagement = ({ userProfile }) => {
       cancelMultiEdit();
       // Reload only current page data instead of all
       setLoading(true);
-      const { data, count: total } = await fetchPastPapers({ page, pageSize, search, faculty: facultyFilter, sort });
+      const { data, count: total } = await fetchPastPapers({ page, pageSize, search, faculty: facultyFilter, sort, ...universityQuery });
       setRows(data);
       setCount(total);
       setLoading(false);
@@ -269,12 +278,12 @@ const PastPapersManagement = ({ userProfile }) => {
     
     // Use custom faculty if selected, otherwise use the one from edit draft
     const faculty = useCustomFaculty ? customFaculty : editDraft.faculty;
-    if (!faculty) {
+    if (useCustomFaculty && !faculty.trim()) {
       showToast({ type: 'error', message: 'Please select or enter a faculty.' });
       return;
     }
     
-    const updates = { ...editDraft, faculty };
+    const updates = { ...editDraft, faculty: faculty || '', university_id: editDraft.university_id || null };
 
     try {
       await updatePastPaper(row.id, { updates, newPdfFile: newPdf, oldFilePath: row.file_path });
@@ -342,12 +351,13 @@ const PastPapersManagement = ({ userProfile }) => {
       const missingIds = Array.from(papersToDelete).filter(id => !foundIds.has(id));
       
       if (missingIds.length > 0) {
-        const { data: allPapers } = await fetchPastPapers({ 
+        const { data: allPapers } = await fetchPastPapers({
           page: 1, 
           pageSize: 10000, 
           search, 
           faculty: facultyFilter, 
-          sort 
+          sort,
+          ...universityQuery
         });
         
         missingIds.forEach(id => {
@@ -386,7 +396,7 @@ const PastPapersManagement = ({ userProfile }) => {
       setSelectedIds(new Set());
       setShowCheckboxes(false);
       setLoading(true);
-      const { data, count: total } = await fetchPastPapers({ page, pageSize, search, faculty: facultyFilter, sort });
+      const { data, count: total } = await fetchPastPapers({ page, pageSize, search, faculty: facultyFilter, sort, ...universityQuery });
       setRows(data);
       setCount(total);
       setLoading(false);
@@ -415,6 +425,31 @@ const PastPapersManagement = ({ userProfile }) => {
             </div>
           </div>
         )}
+
+        <div role="tablist" aria-label="Past papers by university" style={{ display: 'flex', gap: '6px', overflowX: 'auto', marginBottom: '12px', borderBottom: '1px solid #26343b' }}>
+          {[{ id: 'all', name: 'All Universities' }, ...universities.map(university => ({ id: String(university.id), name: university.name })), { id: 'unassigned', name: 'Unassigned' }].map(tab => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={universityFilter === tab.id}
+              className="btn"
+              onClick={() => {
+                setPage(1);
+                setUniversityFilter(tab.id);
+                setSelectedIds(new Set());
+              }}
+              style={{
+                flex: '0 0 auto',
+                borderRadius: 0,
+                borderBottom: universityFilter === tab.id ? '2px solid #00a884' : '2px solid transparent',
+                color: universityFilter === tab.id ? '#00a884' : '#8696a0'
+              }}
+            >
+              {tab.name}
+            </button>
+          ))}
+        </div>
 
         <div className="grid-2" style={{ marginBottom: 6 }}>
           <div className="panel">
@@ -654,6 +689,7 @@ const PastPapersManagement = ({ userProfile }) => {
                 <th style={{ width: '250px' }}>Unit Name</th>
                 <th style={{ width: '150px', cursor: 'pointer' }} onClick={() => toggleSort('unit_code')}>Unit Code {sort.col === 'unit_code' ? (sort.dir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th style={{ width: '150px' }}>Faculty</th>
+                <th style={{ width: '200px' }}>University</th>
                 <th style={{ width: '100px', cursor: 'pointer' }} onClick={() => toggleSort('year')}>Year {sort.col === 'year' ? (sort.dir === 'asc' ? '▲' : '▼') : ''}</th>
                 <th style={{ width: '100px' }}>Semester</th>
                 <th style={{ width: '120px' }}>Exam Type</th>
@@ -664,9 +700,9 @@ const PastPapersManagement = ({ userProfile }) => {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={showCheckboxes ? 11 : 10} style={{ textAlign: 'center', color: '#8696a0' }}>Loading...</td></tr>
+                <tr><td colSpan={showCheckboxes ? 12 : 11} style={{ textAlign: 'center', color: '#8696a0' }}>Loading...</td></tr>
               ) : rows.length === 0 ? (
-                <tr><td colSpan={showCheckboxes ? 11 : 10} style={{ textAlign: 'center', color: '#8696a0' }}>No data</td></tr>
+                <tr><td colSpan={showCheckboxes ? 12 : 11} style={{ textAlign: 'center', color: '#8696a0' }}>No data</td></tr>
               ) : rows.map((row, idx) => (
                 <tr key={row.id} style={{ background: selectedIds.has(row.id) ? 'rgba(0, 168, 132, 0.1)' : 'transparent' }}>
                   {showCheckboxes && (
@@ -725,6 +761,18 @@ const PastPapersManagement = ({ userProfile }) => {
                         </div>
                       </div>
                     ) : (row.faculty || '—')}
+                  </td>
+                  <td style={{ color: row.universities?.name ? '#e9edef' : '#8696a0' }}>
+                    {editingId === row.id ? (
+                      <select
+                        className="select"
+                        value={editDraft.university_id || ''}
+                        onChange={(event) => setEditDraft({ ...editDraft, university_id: event.target.value })}
+                      >
+                        <option value="">Unassigned</option>
+                        {universities.map(university => <option key={university.id} value={university.id}>{university.name}</option>)}
+                      </select>
+                    ) : (row.universities?.name || 'Unassigned')}
                   </td>
                   <td style={{ color: row.year ? '#e9edef' : '#8696a0' }}>{editingId === row.id ? <input className="input" type="number" value={editDraft.year} onChange={(e) => setEditDraft({ ...editDraft, year: e.target.value })} /> : (row.year || '—')}</td>
                   <td>{editingId === row.id ? <select className="select" value={editDraft.semester} onChange={(e) => setEditDraft({ ...editDraft, semester: e.target.value })}><option value="">—</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select> : (row.semester || '—')}</td>
