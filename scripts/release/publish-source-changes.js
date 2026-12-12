@@ -64,7 +64,7 @@ function wrapText(value, width) {
 }
 
 function report(level, message, indent = 0) {
-  const markers = { info: '>', success: '+', warning: '!', error: 'x' };
+  const markers = { info: '›', success: '✓', warning: '!', error: '✗' };
   const colorByLevel = { info: 'cyan', success: 'green', warning: 'yellow', error: 'red' };
   const prefix = `${' '.repeat(indent)}${markers[level]} `;
   const reportedColumns = Number(process.stdout.columns) || 80;
@@ -73,7 +73,15 @@ function report(level, message, indent = 0) {
   const textWidth = Math.max(12, columns - prefix.length);
   const lines = wrapText(message, textWidth);
   const continuation = ' '.repeat(prefix.length);
-  process.stdout.write(`${colorize(colorByLevel[level], prefix)}${lines.join(`\n${continuation}`)}\n`);
+  const formattedLines = lines.map((line, index) => `${index === 0 ? prefix : continuation}${line}`);
+  process.stdout.write(`${formattedLines.map(line => colorize(colorByLevel[level], line)).join('\n')}\n`);
+}
+
+function reportHeading(repository) {
+  const heading = `${repository.name.toUpperCase()} CHANGES`;
+  const columns = Math.min(Number(process.stdout.columns) || 80, Number(process.env.COLUMNS) || 80);
+  const underline = '-'.repeat(Math.min(heading.length, columns));
+  process.stdout.write(`\n${colorize('cyan', heading)}\n${colorize('cyan', underline)}\n`);
 }
 
 function runGit(repository, args) {
@@ -174,7 +182,7 @@ function validateBackendJavaScript(repository, paths) {
 }
 
 function prepareRepository(repository) {
-  report('info', `Checking ${repository.name} changes...`);
+  reportHeading(repository);
   const root = runGit(repository, ['rev-parse', '--show-toplevel']).trim();
   if (path.resolve(root) !== path.resolve(repository.directory)) {
     throw new Error(`${repository.name}: expected a separate Git repository at ${repository.directory}.`);
@@ -188,10 +196,11 @@ function prepareRepository(repository) {
     throw new Error(`${repository.name}: origin does not match the configured GitHub repository.`);
   }
   const destination = remoteDestination(remote);
-  report('info', `Push destination: ${destination} (main)`, 2);
+  report('info', 'Connecting to the configured GitHub repository...', 2);
 
-  report('info', 'Checking branch and refreshing origin/main...', 4);
+  report('info', `Checking branch ${branch} and refreshing origin/main...`, 2);
   runGit(repository, ['fetch', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
+  report('success', `Connected to ${destination} (${branch}).`, 2);
   const [ahead, behind] = runGit(repository, ['rev-list', '--left-right', '--count', 'HEAD...origin/main'])
     .trim()
     .split(/\s+/)
@@ -202,17 +211,19 @@ function prepareRepository(repository) {
 
   if (!checkOnly) runGit(repository, ['add', '-A']);
   const paths = changedPaths(repository);
-  const changeSummary = paths.length
-    ? `Found ${paths.length} changed file(s).`
-    : 'Found no uncommitted file changes.';
-  const commitSummary = ahead
-    ? `${ahead} local commit(s) are ready to push.`
-    : 'No local commits are waiting to push.';
-  report(paths.length ? 'success' : 'info', `${changeSummary} ${commitSummary}`, 4);
+  const diffSummary = runGit(repository, ['diff', '--shortstat', 'origin/main']).trim();
+  if (diffSummary) {
+    report('success', diffSummary, 2);
+  } else if (paths.length) {
+    report('success', `Found ${paths.length} changed file(s).`, 2);
+  } else {
+    report('info', 'No file changes found.', 2);
+  }
+  if (ahead) report('info', `${ahead} local commit(s) are ready to push.`, 2);
 
-  report('info', 'Checking for environment files or signing keys...', 4);
+  report('info', 'Checking for environment files or signing keys...', 2);
   assertNoSecrets(repository, paths);
-  report('success', 'Sensitive-file check passed.', 4);
+  report('success', 'Sensitive-file check passed.', 2);
   validateBackendJavaScript(repository, paths);
 
   const stagedPaths = checkOnly ? [] : listPaths(repository, ['diff', '--cached', '--name-only', '-z']);
@@ -222,7 +233,7 @@ function prepareRepository(repository) {
   }
 
   if (stagedPaths.length && !checkOnly) {
-    report('info', `${stagedPaths.length} file change(s) are ready to commit.`, 4);
+    report('info', `${stagedPaths.length} file(s) staged to commit.`, 2);
   }
   return { ...repository, ahead, stagedPaths, destination };
 }
@@ -234,21 +245,22 @@ try {
   } else {
     for (const repository of prepared) {
       if (!repository.stagedPaths.length) {
-        if (!repository.ahead) report('success', `${repository.name}: nothing to commit or push.`, 2);
-        continue;
+        if (!repository.ahead) {
+          report('success', 'Nothing to commit or push.', 2);
+          continue;
+        }
+      } else {
+        report('info', `Committing ${repository.name} changes...`, 2);
+        runGit(repository, ['commit', '-m', repository.commitMessage]);
+        const commit = runGit(repository, ['rev-parse', '--short', 'HEAD']).trim();
+        report('success', `${repository.name} commit successful (${commit}).`, 2);
+        repository.ahead += 1;
       }
-      report('info', `Committing ${repository.stagedPaths.length} ${repository.name} file change(s)...`, 2);
-      runGit(repository, ['commit', '-m', repository.commitMessage]);
-      const commit = runGit(repository, ['rev-parse', '--short', 'HEAD']).trim();
-      report('success', `Committed ${repository.name} update ${commit}.`, 2);
-      repository.ahead += 1;
-    }
 
-    for (const repository of prepared) {
       if (!repository.ahead) continue;
       report('info', `Pushing ${repository.ahead} commit(s) to ${repository.destination} (main)...`, 2);
       runGit(repository, ['push', 'origin', 'main']);
-      report('success', `Pushed updates to ${repository.destination} (main).`, 2);
+      report('success', `Push successful: ${repository.destination} (main).`, 2);
     }
     report('success', 'Frontend and backend source publishing complete.');
   }
