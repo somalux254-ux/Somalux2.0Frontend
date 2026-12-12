@@ -29,6 +29,7 @@ const repositories = [
 
 const colorsEnabled = Boolean(process.stdout.isTTY && !process.env.NO_COLOR);
 const colors = {
+  aqua: '\u001b[96m',
   green: '\u001b[32m',
   yellow: '\u001b[33m',
   red: '\u001b[31m',
@@ -63,7 +64,11 @@ function wrapText(value, width) {
   return lines.length ? lines : [''];
 }
 
-function report(level, message, indent = 0) {
+function report(level, message, indent = 0, events = null) {
+  if (events) {
+    events.push({ type: 'report', level, message, indent });
+    return;
+  }
   const markers = { info: '›', neutral: '›', success: '✔', warning: '!', error: '✗' };
   const colorByLevel = { info: 'white', neutral: 'white', success: 'green', warning: 'yellow', error: 'red' };
   const prefix = `${' '.repeat(indent)}${markers[level]} `;
@@ -77,11 +82,20 @@ function report(level, message, indent = 0) {
   process.stdout.write(`${formattedLines.map(line => colorize(colorByLevel[level], line)).join('\n')}\n`);
 }
 
-function reportHeading(repository) {
+function reportHeading(repository, events = null) {
+  if (events) {
+    events.push({ type: 'heading', repository });
+    return;
+  }
   const heading = `${repository.name.toUpperCase()} CHANGES`;
-  const columns = Math.min(Number(process.stdout.columns) || 80, Number(process.env.COLUMNS) || 80);
-  const underline = '-'.repeat(Math.min(heading.length, columns));
-  process.stdout.write(`\n${colorize('white', heading)}\n${colorize('white', underline)}\n`);
+  process.stdout.write(`\n${colorize('aqua', heading)}\n`);
+}
+
+function flushReports(events) {
+  for (const event of events) {
+    if (event.type === 'heading') reportHeading(event.repository);
+    else report(event.level, event.message, event.indent);
+  }
 }
 
 function runGit(repository, args) {
@@ -157,14 +171,14 @@ function assertNoSecrets(repository, paths) {
   }
 }
 
-function validateBackendJavaScript(repository, paths) {
+function validateBackendJavaScript(repository, paths, events) {
   if (repository.name !== 'backend') return;
   const scripts = paths.filter(filePath => /\.(?:cjs|js|mjs)$/i.test(filePath));
   if (!scripts.length) {
-    report('success', 'No changed JavaScript files need syntax checks.', 4);
+    report('success', 'No changed JavaScript files need syntax checks.', 4, events);
     return;
   }
-  report('info', `Checking syntax for ${scripts.length} changed JavaScript file(s)...`, 4);
+  report('info', `Checking syntax for ${scripts.length} changed JavaScript file(s)...`, 4, events);
   for (const script of scripts) {
     const absolutePath = path.join(repository.directory, script);
     if (!fs.existsSync(absolutePath)) continue;
@@ -178,11 +192,11 @@ function validateBackendJavaScript(repository, paths) {
       throw new Error(`${repository.name}: JavaScript syntax check failed for ${script}${details ? `: ${details}` : '.'}`);
     }
   }
-  report('success', `Syntax check passed for ${scripts.length} JavaScript file(s).`, 4);
+  report('success', `Syntax check passed for ${scripts.length} JavaScript file(s).`, 4, events);
 }
 
-function prepareRepository(repository) {
-  reportHeading(repository);
+function prepareRepository(repository, events) {
+  reportHeading(repository, events);
   const root = runGit(repository, ['rev-parse', '--show-toplevel']).trim();
   if (path.resolve(root) !== path.resolve(repository.directory)) {
     throw new Error(`${repository.name}: expected a separate Git repository at ${repository.directory}.`);
@@ -196,11 +210,11 @@ function prepareRepository(repository) {
     throw new Error(`${repository.name}: origin does not match the configured GitHub repository.`);
   }
   const destination = remoteDestination(remote);
-  report('info', 'Connecting to the configured GitHub repository...', 2);
+  report('info', 'Connecting to the configured GitHub repository...', 2, events);
 
-  report('neutral', `Checking branch ${branch} and refreshing origin/main...`, 2);
+  report('neutral', `Checking branch ${branch} and refreshing origin/main...`, 2, events);
   runGit(repository, ['fetch', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
-  report('success', `Connected to ${destination} (${branch}).`, 2);
+  report('success', `Connected to ${destination} (${branch}).`, 2, events);
   const [ahead, behind] = runGit(repository, ['rev-list', '--left-right', '--count', 'HEAD...origin/main'])
     .trim()
     .split(/\s+/)
@@ -213,18 +227,18 @@ function prepareRepository(repository) {
   const paths = changedPaths(repository);
   const diffSummary = runGit(repository, ['diff', '--shortstat', 'origin/main']).trim();
   if (diffSummary) {
-    report('success', diffSummary, 2);
+    report('success', diffSummary, 2, events);
   } else if (paths.length) {
-    report('success', `Found ${paths.length} changed file(s).`, 2);
+    report('success', `Found ${paths.length} changed file(s).`, 2, events);
   } else {
-    report('info', 'No file changes found.', 2);
+    report('info', 'No file changes found.', 2, events);
   }
-  if (ahead) report('info', `${ahead} local commit(s) are ready to push.`, 2);
+  if (ahead) report('info', `${ahead} local commit(s) are ready to push.`, 2, events);
 
-  report('info', 'Checking for environment files or signing keys...', 2);
+  report('info', 'Checking for environment files or signing keys...', 2, events);
   assertNoSecrets(repository, paths);
-  report('success', 'Sensitive-file check passed.', 2);
-  validateBackendJavaScript(repository, paths);
+  report('success', 'Sensitive-file check passed.', 2, events);
+  validateBackendJavaScript(repository, paths, events);
 
   const stagedPaths = checkOnly ? [] : listPaths(repository, ['diff', '--cached', '--name-only', '-z']);
   if (stagedPaths.length && !checkOnly) {
@@ -233,17 +247,30 @@ function prepareRepository(repository) {
   }
 
   if (stagedPaths.length && !checkOnly) {
-    report('info', `${stagedPaths.length} file(s) staged to commit.`, 2);
+    report('info', `${stagedPaths.length} file(s) staged to commit.`, 2, events);
   }
-  return { ...repository, ahead, stagedPaths, destination };
+  return { ...repository, ahead, stagedPaths, destination, events };
 }
 
 try {
-  const prepared = repositories.map(prepareRepository);
+  const prepared = [];
+  for (const repository of repositories) {
+    const events = [];
+    try {
+      prepared.push(prepareRepository(repository, events));
+    } catch (error) {
+      for (const completed of prepared) flushReports(completed.events);
+      flushReports(events);
+      throw error;
+    }
+  }
+
   if (checkOnly) {
+    for (const repository of prepared) flushReports(repository.events);
     report('success', 'Source check complete. Nothing was staged, committed, or pushed.');
   } else {
     for (const repository of prepared) {
+      flushReports(repository.events);
       if (!repository.stagedPaths.length) {
         if (!repository.ahead) {
           report('success', 'Nothing to commit or push.', 2);
