@@ -33,10 +33,7 @@ import { fetchCategories } from '../Category/categoryApi';
 import { syncGitHubBooks } from '../Admin/githubFolderImportApi';
 import { popBackAction, pushBackAction } from '../Services/backNavigation';
 import { mergeBookCategories } from '../Category/defaultBookCategories';
-import { BookPanelControls } from './BookPanelControls';
-import { BookPanelShelf } from './BookPanelShelf';
 import { BookSectorPage } from './BookSectorPage';
-import { BookDetailsModal } from './BookDetailsModal';
 
 export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchChange, onFullPageChange = () => {} }) => {
   const navigate = useNavigate();
@@ -1121,7 +1118,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
       if (gridVisibleBookCount < selectedSectorBooks.length) {
         setGridVisibleBookCount(count => Math.min(count + 3, selectedSectorBooks.length));
       } else if ((activeSector === 'all' || activeSector === 'popular') && hasMore) {
-        handleLoadMore();
+        loadMoreBooksRef.current?.();
       }
     }, { rootMargin: '240px 0px' });
 

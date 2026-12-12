@@ -94,6 +94,20 @@ function normalizeRemote(value) {
   return value.trim().replace(/\.git$/i, '').replace(/\/$/, '').toLowerCase();
 }
 
+function remoteDestination(value) {
+  const httpsRemote = value.trim().replace(/^git@github\.com:/i, 'https://github.com/');
+  try {
+    const url = new URL(httpsRemote);
+    const [account, repository] = url.pathname.replace(/\.git$/i, '').split('/').filter(Boolean);
+    if (url.hostname.toLowerCase() === 'github.com' && account && repository) {
+      return `${account}/${repository}`;
+    }
+  } catch {
+    // The configured GitHub remote is validated before its destination is displayed.
+  }
+  return value.trim();
+}
+
 function listPaths(repository, args) {
   return runGit(repository, args).split('\0').filter(Boolean);
 }
@@ -173,6 +187,8 @@ function prepareRepository(repository) {
   if (normalizeRemote(remote) !== normalizeRemote(repository.remote)) {
     throw new Error(`${repository.name}: origin does not match the configured GitHub repository.`);
   }
+  const destination = remoteDestination(remote);
+  report('info', `Push destination: ${destination} (main)`, 2);
 
   report('info', 'Checking branch and refreshing origin/main...', 4);
   runGit(repository, ['fetch', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
@@ -208,7 +224,7 @@ function prepareRepository(repository) {
   if (stagedPaths.length && !checkOnly) {
     report('info', `${stagedPaths.length} file change(s) are ready to commit.`, 4);
   }
-  return { ...repository, ahead, stagedPaths };
+  return { ...repository, ahead, stagedPaths, destination };
 }
 
 try {
@@ -230,9 +246,9 @@ try {
 
     for (const repository of prepared) {
       if (!repository.ahead) continue;
-      report('info', `Pushing ${repository.ahead} ${repository.name} commit(s) to origin/main...`, 2);
+      report('info', `Pushing ${repository.ahead} commit(s) to ${repository.destination} (main)...`, 2);
       runGit(repository, ['push', 'origin', 'main']);
-      report('success', `Pushed ${repository.name} updates to origin/main.`, 2);
+      report('success', `Pushed updates to ${repository.destination} (main).`, 2);
     }
     report('success', 'Frontend and backend source publishing complete.');
   }
