@@ -87,7 +87,8 @@ function reportHeading(repository, events = null) {
     events.push({ type: 'heading', repository });
     return;
   }
-  const heading = `${repository.name.toUpperCase()} CHANGES`;
+  const name = `${repository.name[0].toUpperCase()}${repository.name.slice(1).toLowerCase()}`;
+  const heading = `${name} changes`;
   process.stdout.write(`\n${colorize('aqua', heading)}\n`);
 }
 
@@ -285,9 +286,9 @@ try {
       }
 
       if (!repository.ahead) continue;
-      report('info', `Pushing ${repository.ahead} commit(s) to ${repository.destination} (main)...`, 2);
+      report('info', `Pushing ${repository.ahead} commit(s) to main...`, 2);
       runGit(repository, ['push', 'origin', 'main']);
-      report('success', `Push successful: ${repository.destination} (main).`, 2);
+      report('success', 'Push successful on main.', 2);
     }
     report('success', 'Frontend and backend source publishing complete.');
   }
