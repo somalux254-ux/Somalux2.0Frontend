@@ -33,6 +33,7 @@ const colors = {
   green: '\u001b[32m',
   yellow: '\u001b[33m',
   red: '\u001b[31m',
+  white: '\u001b[37m',
   reset: '\u001b[0m',
 };
 
@@ -64,8 +65,8 @@ function wrapText(value, width) {
 }
 
 function report(level, message, indent = 0) {
-  const markers = { info: '›', success: '✓', warning: '!', error: '✗' };
-  const colorByLevel = { info: 'cyan', success: 'green', warning: 'yellow', error: 'red' };
+  const markers = { info: '›', neutral: '›', success: '✔', warning: '!', error: '✗' };
+  const colorByLevel = { info: 'cyan', neutral: 'white', success: 'green', warning: 'yellow', error: 'red' };
   const prefix = `${' '.repeat(indent)}${markers[level]} `;
   const reportedColumns = Number(process.stdout.columns) || 80;
   const configuredColumns = Number(process.env.COLUMNS) || reportedColumns;
@@ -77,8 +78,8 @@ function report(level, message, indent = 0) {
   process.stdout.write(`${formattedLines.map(line => colorize(colorByLevel[level], line)).join('\n')}\n`);
 }
 
-function reportHeading(repository) {
-  const heading = `${repository.name.toUpperCase()} CHANGES`;
+function reportHeading(repository, phase) {
+  const heading = `${repository.name.toUpperCase()} ${phase.toUpperCase()}`;
   const columns = Math.min(Number(process.stdout.columns) || 80, Number(process.env.COLUMNS) || 80);
   const underline = '-'.repeat(Math.min(heading.length, columns));
   process.stdout.write(`\n${colorize('cyan', heading)}\n${colorize('cyan', underline)}\n`);
@@ -182,7 +183,7 @@ function validateBackendJavaScript(repository, paths) {
 }
 
 function prepareRepository(repository) {
-  reportHeading(repository);
+  reportHeading(repository, 'changes');
   const root = runGit(repository, ['rev-parse', '--show-toplevel']).trim();
   if (path.resolve(root) !== path.resolve(repository.directory)) {
     throw new Error(`${repository.name}: expected a separate Git repository at ${repository.directory}.`);
@@ -198,7 +199,7 @@ function prepareRepository(repository) {
   const destination = remoteDestination(remote);
   report('info', 'Connecting to the configured GitHub repository...', 2);
 
-  report('info', `Checking branch ${branch} and refreshing origin/main...`, 2);
+  report('neutral', `Checking branch ${branch} and refreshing origin/main...`, 2);
   runGit(repository, ['fetch', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
   report('success', `Connected to ${destination} (${branch}).`, 2);
   const [ahead, behind] = runGit(repository, ['rev-list', '--left-right', '--count', 'HEAD...origin/main'])
@@ -244,6 +245,7 @@ try {
     report('success', 'Source check complete. Nothing was staged, committed, or pushed.');
   } else {
     for (const repository of prepared) {
+      reportHeading(repository, 'publish');
       if (!repository.stagedPaths.length) {
         if (!repository.ahead) {
           report('success', 'Nothing to commit or push.', 2);
