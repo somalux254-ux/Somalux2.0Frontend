@@ -69,9 +69,10 @@ function report(level, message, indent = 0, events = null) {
     events.push({ type: 'report', level, message, indent });
     return;
   }
-  const markers = { info: '🔄', neutral: '🔄', success: '✅', warning: '!', error: '✗' };
-  const colorByLevel = { info: 'white', neutral: 'white', success: 'green', warning: 'yellow', error: 'red' };
-  const prefix = `${' '.repeat(indent)}${markers[level]} `;
+  const markers = { info: '🔄', neutral: '🔄', plain: '', success: '✅', warning: '!', error: '✗' };
+  const colorByLevel = { info: 'white', neutral: 'white', plain: 'white', success: 'green', warning: 'yellow', error: 'red' };
+  const marker = markers[level];
+  const prefix = `${' '.repeat(indent)}${marker ? `${marker} ` : ''}`;
   const reportedColumns = Number(process.stdout.columns) || 80;
   const configuredColumns = Number(process.env.COLUMNS) || reportedColumns;
   const columns = Math.min(reportedColumns, configuredColumns);
@@ -211,7 +212,7 @@ function prepareRepository(repository, events) {
     throw new Error(`${repository.name}: origin does not match the configured GitHub repository.`);
   }
   const destination = remoteDestination(remote);
-  report('info', 'Connecting to GitHub...', 2, events);
+  report('plain', 'Connecting to GitHub...', 2, events);
 
   report('neutral', 'Checking and refreshing origin/main...', 2, events);
   runGit(repository, ['fetch', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
@@ -288,7 +289,7 @@ try {
       if (!repository.ahead) continue;
       report('info', `Pushing ${repository.ahead} commit(s) to main...`, 2);
       runGit(repository, ['push', 'origin', 'main']);
-      report('neutral', 'PUSHED to main.', 2);
+      report('plain', 'PUSHED to main.', 2);
     }
     report('success', 'Frontend and backend source publishing complete.');
   }
