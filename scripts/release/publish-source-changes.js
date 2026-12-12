@@ -29,7 +29,6 @@ const repositories = [
 
 const colorsEnabled = Boolean(process.stdout.isTTY && !process.env.NO_COLOR);
 const colors = {
-  cyan: '\u001b[36m',
   green: '\u001b[32m',
   yellow: '\u001b[33m',
   red: '\u001b[31m',
@@ -66,7 +65,7 @@ function wrapText(value, width) {
 
 function report(level, message, indent = 0) {
   const markers = { info: '›', neutral: '›', success: '✔', warning: '!', error: '✗' };
-  const colorByLevel = { info: 'cyan', neutral: 'white', success: 'green', warning: 'yellow', error: 'red' };
+  const colorByLevel = { info: 'white', neutral: 'white', success: 'green', warning: 'yellow', error: 'red' };
   const prefix = `${' '.repeat(indent)}${markers[level]} `;
   const reportedColumns = Number(process.stdout.columns) || 80;
   const configuredColumns = Number(process.env.COLUMNS) || reportedColumns;
@@ -78,11 +77,11 @@ function report(level, message, indent = 0) {
   process.stdout.write(`${formattedLines.map(line => colorize(colorByLevel[level], line)).join('\n')}\n`);
 }
 
-function reportHeading(repository, phase) {
-  const heading = `${repository.name.toUpperCase()} ${phase.toUpperCase()}`;
+function reportHeading(repository) {
+  const heading = `${repository.name.toUpperCase()} CHANGES`;
   const columns = Math.min(Number(process.stdout.columns) || 80, Number(process.env.COLUMNS) || 80);
   const underline = '-'.repeat(Math.min(heading.length, columns));
-  process.stdout.write(`\n${colorize('cyan', heading)}\n${colorize('cyan', underline)}\n`);
+  process.stdout.write(`\n${colorize('white', heading)}\n${colorize('white', underline)}\n`);
 }
 
 function runGit(repository, args) {
@@ -183,7 +182,7 @@ function validateBackendJavaScript(repository, paths) {
 }
 
 function prepareRepository(repository) {
-  reportHeading(repository, 'changes');
+  reportHeading(repository);
   const root = runGit(repository, ['rev-parse', '--show-toplevel']).trim();
   if (path.resolve(root) !== path.resolve(repository.directory)) {
     throw new Error(`${repository.name}: expected a separate Git repository at ${repository.directory}.`);
@@ -245,7 +244,6 @@ try {
     report('success', 'Source check complete. Nothing was staged, committed, or pushed.');
   } else {
     for (const repository of prepared) {
-      reportHeading(repository, 'publish');
       if (!repository.stagedPaths.length) {
         if (!repository.ahead) {
           report('success', 'Nothing to commit or push.', 2);
