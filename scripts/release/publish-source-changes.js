@@ -69,8 +69,8 @@ function report(level, message, indent = 0, events = null) {
     events.push({ type: 'report', level, message, indent });
     return;
   }
-  const markers = { info: '🔄', neutral: '🔄', plain: '', success: '✅', warning: '!', error: '✗' };
-  const colorByLevel = { info: 'white', neutral: 'white', plain: 'white', success: 'green', warning: 'yellow', error: 'red' };
+  const markers = { info: '🔄', plain: '', success: '✅', warning: '!', error: '✗' };
+  const colorByLevel = { info: 'white', plain: 'white', success: 'green', warning: 'yellow', error: 'red' };
   const marker = markers[level];
   const prefix = `${' '.repeat(indent)}${marker ? `${marker} ` : ''}`;
   const reportedColumns = Number(process.stdout.columns) || 80;
@@ -214,7 +214,6 @@ function prepareRepository(repository, events) {
   const destination = remoteDestination(remote);
   report('plain', 'Connecting to GitHub...', 2, events);
 
-  report('neutral', 'Checking and refreshing origin/main...', 2, events);
   runGit(repository, ['fetch', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
   report('success', `Connected to ${destination} (${branch}).`, 2, events);
   const [ahead, behind] = runGit(repository, ['rev-list', '--left-right', '--count', 'HEAD...origin/main'])
@@ -237,7 +236,6 @@ function prepareRepository(repository, events) {
   }
   if (ahead) report('info', `${ahead} local commit(s) are ready to push.`, 2, events);
 
-  report('info', 'Checking for environment files or signing keys...', 2, events);
   assertNoSecrets(repository, paths);
   report('success', 'Sensitive-file check passed.', 2, events);
   validateBackendJavaScript(repository, paths, events);
