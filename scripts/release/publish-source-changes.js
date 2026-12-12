@@ -211,9 +211,9 @@ function prepareRepository(repository, events) {
     throw new Error(`${repository.name}: origin does not match the configured GitHub repository.`);
   }
   const destination = remoteDestination(remote);
-  report('info', 'Connecting to the configured GitHub repository...', 2, events);
+  report('info', 'Connecting to GitHub...', 2, events);
 
-  report('neutral', `Checking branch ${branch} and refreshing origin/main...`, 2, events);
+  report('neutral', 'Checking and refreshing origin/main...', 2, events);
   runGit(repository, ['fetch', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
   report('success', `Connected to ${destination} (${branch}).`, 2, events);
   const [ahead, behind] = runGit(repository, ['rev-list', '--left-right', '--count', 'HEAD...origin/main'])
@@ -288,7 +288,7 @@ try {
       if (!repository.ahead) continue;
       report('info', `Pushing ${repository.ahead} commit(s) to main...`, 2);
       runGit(repository, ['push', 'origin', 'main']);
-      report('success', 'Push successful on main.', 2);
+      report('neutral', 'PUSHED to main.', 2);
     }
     report('success', 'Frontend and backend source publishing complete.');
   }
