@@ -34,6 +34,7 @@ import { syncGitHubBooks } from '../Admin/githubFolderImportApi';
 import { popBackAction, pushBackAction } from '../Services/backNavigation';
 import { mergeBookCategories } from '../Category/defaultBookCategories';
 import { BookSectorPage } from './BookSectorPage';
+import { NewBooksCarousel } from './NewBooksCarousel';
 
 export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchChange, onFullPageChange = () => {} }) => {
   const navigate = useNavigate();
@@ -326,6 +327,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
   rating,
   downloads: row.downloads_count || 0,
   newRelease: isNew,
+  createdAt: row.created_at || null,
   filePath,
   fileFormat: ext,
   pages: row.pages || 0,
@@ -994,6 +996,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
 
   const handlePageChange = async (page) => {
     if (page < 1) return;
+    if (page > currentPage && !requireAuth('next page')) return;
     if (page > currentPage && !hasMore) return;
     setCurrentPage(page);
     // Ensure the page data is loaded (use cache if available) — skip network fetch when paginating filtered results
@@ -1028,7 +1031,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
   };
 
   const handleLoadMore = async () => {
-    if (!hasMore || pageLoading) return;
+    if (!hasMore || pageLoading || !requireAuth('load more books')) return;
     setPageLoading(true);
     try {
       await fetchAll(false, currentPage + 1);
@@ -1110,7 +1113,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
 
   useEffect(() => {
     const sentinel = gridListSentinelRef.current;
-    if (!showSectorList || !sentinel || sectorLoading || pageLoading) return undefined;
+    if (!showSectorList || !sentinel || !user || sectorLoading || pageLoading) return undefined;
 
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
@@ -1123,11 +1126,11 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [activeSector, gridVisibleBookCount, hasMore, pageLoading, sectorLoading, selectedSectorBooks.length, showSectorList]);
+  }, [activeSector, gridVisibleBookCount, hasMore, pageLoading, sectorLoading, selectedSectorBooks.length, showSectorList, user]);
 
   useEffect(() => {
     const sentinel = shelfScrollSentinelRef.current;
-    if (!shelfView || showSectorList || showAllSectorPage || !sentinel || !hasMore || pageLoading) return undefined;
+    if (!shelfView || showSectorList || showAllSectorPage || !sentinel || !user || !hasMore || pageLoading) return undefined;
 
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) loadMoreBooksRef.current?.();
@@ -1135,7 +1138,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMore, pageLoading, shelfView, showAllSectorPage, showSectorList]);
+  }, [hasMore, pageLoading, shelfView, showAllSectorPage, showSectorList, user]);
 
   const viewBookDetails = async (book) => {
     if (!requireAuth('view')) return;
@@ -1639,6 +1642,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
       ) : shelfView ? (
         <div className="book-sector-viewBKP">
           {!showAllSectorPage && <>
+          <NewBooksCarousel books={books} />
           <div className="book-sector-tab-rowBKP">
             <nav className="book-sector-tabsBKP" role="tablist" aria-label="Book sectors">
               <button
@@ -1737,7 +1741,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
                 <span className="book-loading-spinnerBKP" aria-hidden="true" />
               </div>
             )}
-            {hasMore && <div className="book-scroll-sentinelBKP" ref={shelfScrollSentinelRef} aria-hidden="true" />}
+            {user && hasMore && <div className="book-scroll-sentinelBKP" ref={shelfScrollSentinelRef} aria-hidden="true" />}
           </div>}
           </>}
           {showSectorList && (
@@ -1771,7 +1775,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
                     <span className="book-loading-spinnerBKP" aria-hidden="true" />
                   </div>
                 )}
-                {(hasMore || gridVisibleBookCount < selectedSectorBooks.length) && (
+                {user && (hasMore || gridVisibleBookCount < selectedSectorBooks.length) && (
                   <div className="book-scroll-sentinelBKP" ref={gridListSentinelRef} aria-hidden="true" />
                 )}
               </div>
@@ -1785,6 +1789,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
               sectorLoading={sectorLoading}
               pageLoading={pageLoading}
               hasMore={hasMore}
+              user={user}
               onBack={handleBackFromAllSectorPage}
               onSelectSector={handleAllSectorPageSelect}
               onSelectBook={viewBookDetails}

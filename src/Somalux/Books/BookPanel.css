@@ -918,7 +918,7 @@
 
 @media (min-width: 520px) {
   .gridBKP {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(148px, 22vw, 188px)), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(100px, 11vw, 126px)), 1fr));
     gap: clamp(10px, 1.8vw, 16px);
   }
 }
@@ -926,7 +926,7 @@
 /* Tablets */
 @media (min-width: 768px) {
   .gridBKP {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(156px, 16vw, 188px)), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(108px, 8vw, 126px)), 1fr));
     gap: clamp(12px, 1.5vw, 20px);
     margin-left: 0;
     margin-right: 0;
@@ -942,9 +942,9 @@
 }
 
 .book-cardBKP {
-  background: #151f25;
+  background: transparent;
   border-radius: 8px;
-  overflow: visible;
+  overflow: hidden;
   box-shadow: none;
   transition: none;
   border: 0;
@@ -964,12 +964,12 @@
 
 .book-coverBKP {
   width: 100%;
-  aspect-ratio: 1 / 1;
+  aspect-ratio: 4 / 5;
   height: auto;
   object-fit: cover;
   object-position: center center;
   background: var(--bg-dark);
-  border-radius: 8px 8px 0 0;
+  border-radius: 8px;
   border-bottom: none;
   margin: 0;
   display: block;
@@ -995,42 +995,53 @@
 
 @media (min-width: 640px) {
   .book-coverBKP {
-    aspect-ratio: 1 / 1;
+    aspect-ratio: 4 / 5;
   }
 }
 
 @media (min-width: 768px) {
   .book-coverBKP {
-    aspect-ratio: 1 / 1;
+    aspect-ratio: 4 / 5;
     margin-bottom: 0;
   }
 }
 
 @media (min-width: 1280px) {
   .book-coverBKP {
-    aspect-ratio: 1 / 1;
+    aspect-ratio: 4 / 5;
   }
 }
 
 .card-contentBKP {
-  padding: 0.6rem 0.6rem 0.25rem;
-  flex: 1;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 24px;
+  box-sizing: border-box;
+  padding: 0.1rem 0.5rem;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(180deg, rgba(21, 31, 37, 0.16) 0%, rgba(21, 31, 37, 0.8) 48%, rgba(21, 31, 37, 0.95) 100%);
 }
 
 @media (min-width: 768px) {
   .card-contentBKP {
-    padding: 0.9rem 0.9rem 0.3rem;
-    gap: 4px;
+    min-height: 28px;
+    padding: 0.1rem 0.6rem;
   }
 }
 
 .book-titleBKP {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 0.68rem;
-  color: var(--text-dark);
-  margin-bottom: 0;
+  color: #ffffff;
+  margin: 0;
   font-weight: 600;
   line-height: 1.2;
   overflow: hidden;
@@ -1054,21 +1065,28 @@
 }
 
 .book-authorBKP {
-  color: var(--text-light);
-  font-size: 0.6rem;
+  flex: 0 1 42%;
+  min-width: 0;
+  color: #d3dde2;
+  font-size: 0.68rem;
   margin-bottom: 0;
-  margin-top: 0.1rem;
+  margin-top: 0;
   padding-top: 0;
   border-top: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   display: block;
+  text-align: right;
+}
+
+.card-contentBKP .book-metaBKP {
+  display: none;
 }
 
 @media (min-width: 768px) {
   .book-authorBKP {
-    font-size: 0.75rem;
+    font-size: 0.78rem;
   }
 
   .category-filter-menuBKP {

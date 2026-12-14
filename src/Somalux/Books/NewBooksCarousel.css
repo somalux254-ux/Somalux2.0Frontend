@@ -1,0 +1,57 @@
+.new-books-carousel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 0.15rem;
+  width: 100%;
+  height: clamp(250px, 34vw, 420px);
+  margin-bottom: 0.8rem;
+  padding: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: none;
+  border-radius: 8px;
+  background: #151f25;
+}
+
+.new-books-carousel__cover {
+  position: absolute;
+  inset: 0;
+}
+
+.new-books-carousel__slot {
+  position: relative;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.new-books-carousel__slot:only-child {
+  grid-column: 1 / -1;
+}
+
+.new-books-carousel__cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  object-fit: cover;
+  object-position: center;
+}
+
+@media (max-width: 520px) {
+  .new-books-carousel {
+    height: clamp(220px, 66vw, 330px);
+    gap: 0.1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .new-books-carousel *,
+  .new-books-carousel *::before,
+  .new-books-carousel *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
