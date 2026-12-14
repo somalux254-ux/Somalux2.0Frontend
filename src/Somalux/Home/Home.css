@@ -334,11 +334,11 @@ body.book-page-no-scrollbar::-webkit-scrollbar {
 
 .book-management-system-button {
   display: inline-flex;
-  flex: 0 0 32px;
+  flex: 0 0 36px;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -515,7 +515,7 @@ body.book-page-no-scrollbar::-webkit-scrollbar {
 .book-management .chrome-profile .profile-trigger,
 .book-management .chrome-profile .profile-trigger:hover,
 .book-management .chrome-profile .profile-trigger:focus-visible {
-  background: transparent !important;
+  background: rgba(112, 173, 187, 0.14) !important;
   border: 0 !important;
   box-shadow: none !important;
 }
@@ -560,11 +560,11 @@ body.book-page-no-scrollbar::-webkit-scrollbar {
 
 .book-management-system-button {
   display: inline-flex;
-  flex: 0 0 32px;
+  flex: 0 0 36px;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: 0;
   border-radius: 50%;

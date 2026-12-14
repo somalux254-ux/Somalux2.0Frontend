@@ -11,7 +11,6 @@ export const BookSectorPage = ({
   sectorLoading,
   pageLoading,
   hasMore,
-  user,
   onBack,
   onSelectSector,
   onSelectBook,
@@ -41,7 +40,7 @@ export const BookSectorPage = ({
   useEffect(() => {
     const results = resultsRef.current;
     const sentinel = sentinelRef.current;
-    if (!results || !sentinel || !user || sectorLoading || pageLoading) return undefined;
+    if (!results || !sentinel || sectorLoading || pageLoading) return undefined;
 
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
@@ -54,7 +53,7 @@ export const BookSectorPage = ({
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [activeSector, hasMore, onLoadMore, pageLoading, sectorLoading, sortedBooks.length, user, visibleBookCount]);
+  }, [activeSector, hasMore, onLoadMore, pageLoading, sectorLoading, sortedBooks.length, visibleBookCount]);
 
   return (
   <div className="book-sector-pageBKP">
@@ -126,7 +125,7 @@ export const BookSectorPage = ({
         {!sectorLoading && selectedSectorBooks.length === 0 && <p>No books in this section.</p>}
         {sectorLoading && <div className="book-sector-page-statusBKP">Loading books...</div>}
         {pageLoading && <div className="book-sector-page-statusBKP">Loading more books...</div>}
-        {user && (activeSector === 'all' || activeSector === 'popular') && (hasMore || visibleBookCount < selectedSectorBooks.length) && (
+        {(activeSector === 'all' || activeSector === 'popular') && (hasMore || visibleBookCount < selectedSectorBooks.length) && (
           <div className="book-sector-page-sentinelBKP" ref={sentinelRef} aria-hidden="true" />
         )}
       </div>

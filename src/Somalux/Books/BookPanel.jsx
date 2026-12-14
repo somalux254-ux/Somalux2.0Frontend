@@ -994,7 +994,6 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
 
   const handlePageChange = async (page) => {
     if (page < 1) return;
-    if (page > currentPage && !requireAuth('next page')) return;
     if (page > currentPage && !hasMore) return;
     setCurrentPage(page);
     // Ensure the page data is loaded (use cache if available) — skip network fetch when paginating filtered results
@@ -1029,7 +1028,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
   };
 
   const handleLoadMore = async () => {
-    if (!hasMore || pageLoading || !requireAuth('load more books')) return;
+    if (!hasMore || pageLoading) return;
     setPageLoading(true);
     try {
       await fetchAll(false, currentPage + 1);
@@ -1111,7 +1110,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
 
   useEffect(() => {
     const sentinel = gridListSentinelRef.current;
-    if (!showSectorList || !sentinel || !user || sectorLoading || pageLoading) return undefined;
+    if (!showSectorList || !sentinel || sectorLoading || pageLoading) return undefined;
 
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
@@ -1124,11 +1123,11 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [activeSector, gridVisibleBookCount, hasMore, pageLoading, sectorLoading, selectedSectorBooks.length, showSectorList, user]);
+  }, [activeSector, gridVisibleBookCount, hasMore, pageLoading, sectorLoading, selectedSectorBooks.length, showSectorList]);
 
   useEffect(() => {
     const sentinel = shelfScrollSentinelRef.current;
-    if (!shelfView || showSectorList || showAllSectorPage || !sentinel || !user || !hasMore || pageLoading) return undefined;
+    if (!shelfView || showSectorList || showAllSectorPage || !sentinel || !hasMore || pageLoading) return undefined;
 
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) loadMoreBooksRef.current?.();
@@ -1136,7 +1135,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMore, pageLoading, shelfView, showAllSectorPage, showSectorList, user]);
+  }, [hasMore, pageLoading, shelfView, showAllSectorPage, showSectorList]);
 
   const viewBookDetails = async (book) => {
     if (!requireAuth('view')) return;
@@ -1738,7 +1737,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
                 <span className="book-loading-spinnerBKP" aria-hidden="true" />
               </div>
             )}
-            {user && hasMore && <div className="book-scroll-sentinelBKP" ref={shelfScrollSentinelRef} aria-hidden="true" />}
+            {hasMore && <div className="book-scroll-sentinelBKP" ref={shelfScrollSentinelRef} aria-hidden="true" />}
           </div>}
           </>}
           {showSectorList && (
@@ -1772,7 +1771,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
                     <span className="book-loading-spinnerBKP" aria-hidden="true" />
                   </div>
                 )}
-                {user && (hasMore || gridVisibleBookCount < selectedSectorBooks.length) && (
+                {(hasMore || gridVisibleBookCount < selectedSectorBooks.length) && (
                   <div className="book-scroll-sentinelBKP" ref={gridListSentinelRef} aria-hidden="true" />
                 )}
               </div>
@@ -1786,7 +1785,6 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
               sectorLoading={sectorLoading}
               pageLoading={pageLoading}
               hasMore={hasMore}
-              user={user}
               onBack={handleBackFromAllSectorPage}
               onSelectSector={handleAllSectorPageSelect}
               onSelectBook={viewBookDetails}
