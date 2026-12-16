@@ -174,7 +174,9 @@ function requestJson(method, requestPath, token) {
       response.on('data', (chunk) => { body += chunk; });
       response.on('end', () => {
         if (response.statusCode < 200 || response.statusCode >= 300) {
-          reject(new Error(`GitHub API returned HTTP ${response.statusCode}: ${body || response.statusMessage}`));
+          const error = new Error(`GitHub API returned HTTP ${response.statusCode}: ${body || response.statusMessage}`);
+          error.statusCode = response.statusCode;
+          reject(error);
           return;
         }
         if (!body) {
@@ -294,7 +296,12 @@ async function publishApk(apkFile) {
   const existingAsset = release.assets.find((asset) => asset.name === releaseAsset);
   if (existingAsset) {
     console.log(`Replacing existing ${releaseAsset} asset...`);
-    await requestJson('DELETE', `/repos/${repository}/releases/assets/${existingAsset.id}`, token);
+    try {
+      await requestJson('DELETE', `/repos/${repository}/releases/assets/${existingAsset.id}`, token);
+    } catch (error) {
+      if (error.statusCode !== 404) throw error;
+      console.warn(`${releaseAsset} was not found during deletion; continuing with upload and replacement fallback.`);
+    }
   } else {
     console.log(`Uploading ${releaseAsset} to the existing ${releaseTag} release...`);
   }
