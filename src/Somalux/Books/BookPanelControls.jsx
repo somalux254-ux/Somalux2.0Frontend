@@ -1,6 +1,7 @@
 import React from 'react';
 import { FaSearch } from 'react-icons/fa';
 import { FiCheck, FiChevronDown, FiFilter, FiX } from 'react-icons/fi';
+import './BookPanelControls.css';
 
 export const BookPanelControls = ({
   searchTerm,
@@ -60,7 +61,7 @@ export const BookPanelControls = ({
         </button>
       )}
       {categoryFilterId && (
-        <button type="button" onClick={clearCategoryFilter} className="clear-buttonBKP" aria-label={`Remove ${selectedCategoryName} filter`}>
+        <button type="button" onClick={clearCategoryFilter} className="clear-buttonBKP" aria-label={`Remove ${selectedCategoryName} filter`} title={`Remove ${selectedCategoryName} filter`}>
           <FiX size={16} />
         </button>
       )}

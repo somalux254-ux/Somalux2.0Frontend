@@ -1,0 +1,115 @@
+
+
+.book-shelvesBKP {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.65rem;
+}
+
+.book-sector-headerBKP .book-shelf-titleBKP {
+  margin: 0;
+}
+
+.book-sector-headingBKP .book-shelf-titleBKP {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+}
+
+.book-shelfBKP {
+  min-width: 0;
+  width: 100%;
+  position: relative;
+  scroll-margin-top: 5rem;
+}
+
+.book-shelfBKP--active {
+  padding: 0.4rem;
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+  background: rgba(21, 31, 37, 0.45);
+}
+
+.book-shelf-headingBKP {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.book-shelf-openBKP {
+  display: inline-flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-light);
+  cursor: pointer;
+}
+
+.book-shelf-openBKP:hover, .book-shelf-openBKP:focus-visible, .book-shelf-openBKP.activeBKP {
+  background: #151f25;
+  color: var(--primary);
+  outline: none;
+}
+
+.book-shelf-titleBKP {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0 0 0.4rem;
+  color: var(--text-light);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.book-shelf-titleBKP span {
+  color: var(--text-light);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.book-shelf-rowBKP {
+  display: grid;
+  grid-auto-columns: clamp(132px, 18vw, 178px);
+  grid-auto-flow: column;
+  gap: 0.75rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 0 0 0.4rem;
+  scroll-snap-type: x proximity;
+}
+
+.book-shelf-rowBKP > * {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.book-shelf-rowBKP--recent {
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+
+.book-shelf-rowBKP--recent > .book-shelf-recent-slotBKP {
+  min-width: 0;
+}
+
+.book-shelf-recent-cardBKP {
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 520px) {
+  .book-shelf-rowBKP {
+    grid-auto-columns: clamp(126px, 38vw, 158px);
+    gap: 0.6rem;
+  }
+}

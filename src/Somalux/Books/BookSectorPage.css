@@ -89,6 +89,18 @@
   border-radius: 16px;
 }
 
+.book-sector-pageBKP .book-sector-sidebarBKP button.book-sector-tab-loadingBKP {
+  position: relative;
+  margin-bottom: 14px;
+}
+
+.book-sector-pageBKP .book-sector-sidebarBKP button.activeBKP .book-loading-spinnerBKP--tab {
+  position: absolute;
+  bottom: -16px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
 .book-sector-pageBKP .book-sector-resultsBKP {
   min-width: 0;
   min-height: 0;
@@ -193,7 +205,7 @@
 }
 
 .book-sector-pageBKP .book-ranking-infoBKP h3 {
-  display: block;
+  display: none !important;
   margin: 0 0 0.22rem;
   overflow: hidden;
   color: var(--text-dark);

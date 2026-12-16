@@ -3,7 +3,7 @@ import { Routes, Route, NavLink, Navigate, useNavigate, useLocation, Link } from
 import { 
   FiBarChart2, FiBookOpen, FiUpload, FiFolder,
   FiSettings, FiUsers, FiChevronLeft, FiChevronRight,
-  FiRefreshCw, FiGrid, FiCheck, FiClock, FiDownload, FiHardDrive
+  FiRefreshCw, FiGrid, FiCheck, FiClock, FiDownload, FiHardDrive, FiMonitor
 } from 'react-icons/fi';
 import { BiSpeaker } from 'react-icons/bi';
 
@@ -25,6 +25,10 @@ const NotificationBadge = ({ count }) => {
 // Books-only admin pages
 const Dashboard = React.lazy(() => import('./Dashboard'));
 const ContentManagement = React.lazy(() => import('./ContentManagement'));
+const Display = React.lazy(() => import('./Display/Display'));
+const Popular = React.lazy(() => import('./Popular/Popular'));
+const Recents = React.lazy(() => import('./Recents/Recents'));
+const SectorBookPicks = React.lazy(() => import('./SectorBookPicks/SectorBookPicks'));
 const BookCategories = React.lazy(() => import('../Category/Categories'));
 const Upload = React.lazy(() => import('./Upload'));
 const AutoUpload = React.lazy(() => import('./AutoUpload'));
@@ -41,6 +45,10 @@ const GitHubFolderImport = React.lazy(() => import('./GitHubFolderImport'));
 function preloadAdminRoute(pathname) {
   if (pathname === '/books/admin' || pathname === '/books/admin/') return import('./Dashboard');
   if (pathname.startsWith('/books/admin/content')) return import('./ContentManagement');
+  if (pathname.startsWith('/books/admin/display')) return import('./Display/Display');
+  if (pathname.startsWith('/books/admin/popular')) return import('./Popular/Popular');
+  if (pathname.startsWith('/books/admin/recent')) return import('./Recents/Recents');
+  if (pathname.startsWith('/books/admin/sector-picks')) return import('./SectorBookPicks/SectorBookPicks');
   if (pathname.startsWith('/books/admin/categories')) return import('../Category/Categories');
   if (pathname === '/books/admin/upload') return import('./Upload');
   if (pathname.startsWith('/books/admin/auto-upload')) return import('./AutoUpload');
@@ -156,6 +164,7 @@ export const BooksAdmin = () => {
 
     const labels = {
       content: 'Content',
+      display: 'Display',
       upload: 'Upload',
       'auto-upload': 'Auto Upload',
       users: 'Users',
@@ -230,6 +239,30 @@ export const BooksAdmin = () => {
             <NavLink to="/books/admin/content" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
               <FiGrid /> <span className="nav-label">Content</span>
             </NavLink>
+
+            {canAccessContentFeatures && (
+              <NavLink to="/books/admin/display" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                <FiMonitor /> <span className="nav-label">Display</span>
+              </NavLink>
+            )}
+
+            {canAccessContentFeatures && (
+              <NavLink to="/books/admin/popular" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                <FiMonitor /> <span className="nav-label">Popular</span>
+              </NavLink>
+            )}
+
+            {canAccessContentFeatures && (
+              <NavLink to="/books/admin/recent" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                <FiMonitor /> <span className="nav-label">Recent</span>
+              </NavLink>
+            )}
+
+            {canAccessContentFeatures && (
+              <NavLink to="/books/admin/sector-picks" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                <FiMonitor /> <span className="nav-label">Sector Picks</span>
+              </NavLink>
+            )}
 
             {canAccessContentFeatures && (
               <NavLink to="/books/admin/categories" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
@@ -315,6 +348,12 @@ export const BooksAdmin = () => {
           <NavLink to="/books/admin/content" className={({ isActive }) => `bottom-item ${isActive ? 'active' : ''}`}>
             <FiGrid /> <span>Content</span>
           </NavLink>
+
+          {canAccessContentFeatures && (
+            <NavLink to="/books/admin/display" className={({ isActive }) => `bottom-item mobile-hidden-bottom-item ${isActive ? 'active' : ''}`}>
+              <FiMonitor /> <span>Display</span>
+            </NavLink>
+          )}
 
           {canAccessContentFeatures && (
             <NavLink to="/books/admin/categories" className={({ isActive }) => `bottom-item ${isActive ? 'active' : ''}`}>
@@ -431,6 +470,18 @@ export const BooksAdmin = () => {
 
                 {/* Books Routes */}
                 <Route path="content" element={<ContentManagement userProfile={userProfile} />} />
+                {canAccessContentFeatures && (
+                  <Route path="display" element={<Display userProfile={userProfile} />} />
+                )}
+                {canAccessContentFeatures && (
+                  <Route path="popular" element={<Popular userProfile={userProfile} />} />
+                )}
+                {canAccessContentFeatures && (
+                  <Route path="recent" element={<Recents userProfile={userProfile} />} />
+                )}
+                {canAccessContentFeatures && (
+                  <Route path="sector-picks" element={<SectorBookPicks userProfile={userProfile} />} />
+                )}
                 {canAccessContentFeatures && (
                   <Route path="categories" element={<BookCategories userProfile={userProfile} />} />
                 )}

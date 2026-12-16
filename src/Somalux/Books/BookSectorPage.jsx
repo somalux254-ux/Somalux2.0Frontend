@@ -65,15 +65,34 @@ export const BookSectorPage = ({
     <div className="book-sector-page-layoutBKP">
       <aside className="book-sector-sidebarBKP" aria-label="Book sectors">
         <nav>
-          <button type="button" className={activeSector === 'popular' ? 'activeBKP' : ''} onClick={() => onSelectSector('popular')}>Popular</button>
+          <button
+            type="button"
+            className={activeSector === 'all' ? 'activeBKP' : ''}
+            onClick={() => onSelectSector('all')}
+          >
+            All
+          </button>
+          <button
+            type="button"
+            className={`${activeSector === 'popular' ? 'activeBKP' : ''}${sectorLoading && activeSector === 'popular' ? ' book-sector-tab-loadingBKP' : ''}`}
+            onClick={() => onSelectSector('popular')}
+          >
+            Popular
+            {sectorLoading && activeSector === 'popular' && (
+              <span className="book-loading-spinnerBKP book-loading-spinnerBKP--tab" role="status" aria-label="Loading books" />
+            )}
+          </button>
           {categories.map(category => (
             <button
               type="button"
               key={category.id}
-              className={String(activeSector) === String(category.id) ? 'activeBKP' : ''}
+              className={`${String(activeSector) === String(category.id) ? 'activeBKP' : ''}${sectorLoading && String(activeSector) === String(category.id) ? ' book-sector-tab-loadingBKP' : ''}`}
               onClick={() => onSelectSector(String(category.id))}
             >
               {category.name}
+              {sectorLoading && String(activeSector) === String(category.id) && (
+                <span className="book-loading-spinnerBKP book-loading-spinnerBKP--tab" role="status" aria-label="Loading books" />
+              )}
             </button>
           ))}
         </nav>
@@ -104,6 +123,8 @@ export const BookSectorPage = ({
             className="book-ranking-itemBKP"
             initial={false}
             animate={{ opacity: 1, y: 0 }}
+            transition={{ layout: { duration: 0.12, ease: 'linear' } }}
+            layout="position"
             onClick={() => onSelectBook(book)}
             onKeyDown={event => {
               if (event.key === 'Enter' || event.key === ' ') {
@@ -123,8 +144,11 @@ export const BookSectorPage = ({
           </motion.article>
         ))}
         {!sectorLoading && selectedSectorBooks.length === 0 && <p>No books in this section.</p>}
-        {sectorLoading && <div className="book-sector-page-statusBKP">Loading books...</div>}
-        {pageLoading && <div className="book-sector-page-statusBKP">Loading more books...</div>}
+        {pageLoading && (
+          <div className="book-sector-loadingBKP" role="status" aria-label="Loading more books">
+            <span className="book-loading-spinnerBKP" aria-hidden="true" />
+          </div>
+        )}
         {(activeSector === 'all' || activeSector === 'popular') && (hasMore || visibleBookCount < selectedSectorBooks.length) && (
           <div className="book-sector-page-sentinelBKP" ref={sentinelRef} aria-hidden="true" />
         )}

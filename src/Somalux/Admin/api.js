@@ -7,6 +7,8 @@ const BOOKS_BUCKET = 'elib-books';
 const signedBookUrlCache = new Map();
 const signedCoverUrlCache = new Map();
 const coverRequestsInFlight = new Map();
+const directCoverUrlCache = new Map();
+const directCoverRequestsInFlight = new Map();
 
 async function getValidAccessToken() {
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
@@ -1904,5 +1906,47 @@ export async function getBookCoverUrl(bookId) {
     return await request;
   } finally {
     coverRequestsInFlight.delete(bookId);
+  }
+}
+
+export async function getDirectBookCoverUrl(bookId, directUrl) {
+  if (!bookId || !directUrl) return directUrl || null;
+
+  const cacheKey = `direct:${bookId}:${directUrl}`;
+  const cached = directCoverUrlCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.url;
+
+  const inFlight = directCoverRequestsInFlight.get(cacheKey);
+  if (inFlight) return inFlight;
+
+  const request = (async () => {
+    const cachedBlob = await indexedDBCache.loadCover(cacheKey);
+    if (cachedBlob) {
+      const url = URL.createObjectURL(cachedBlob);
+      directCoverUrlCache.set(cacheKey, { url, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000 });
+      return url;
+    }
+
+    try {
+      const response = await fetch(directUrl, { cache: 'force-cache' });
+      if (!response.ok) return directUrl;
+
+      const blob = await response.blob();
+      if (!blob.size) return directUrl;
+
+      await indexedDBCache.saveCover(cacheKey, blob, 168);
+      const url = URL.createObjectURL(blob);
+      directCoverUrlCache.set(cacheKey, { url, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000 });
+      return url;
+    } catch {
+      return directUrl;
+    }
+  })();
+
+  directCoverRequestsInFlight.set(cacheKey, request);
+  try {
+    return await request;
+  } finally {
+    directCoverRequestsInFlight.delete(cacheKey);
   }
 }

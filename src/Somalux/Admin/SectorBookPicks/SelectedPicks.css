@@ -1,0 +1,141 @@
+/* Selected picks and featured Top 10 section */
+.sector-picks__selection-panel {
+  height: 100% !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  background: #10191d !important;
+  border: 1px solid #26363d !important;
+  border-radius: 10px !important;
+  overflow: hidden !important;
+}
+
+.sector-picks__selection-heading {
+  flex: 0 0 52px !important;
+  height: 52px !important;
+  min-height: 52px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  box-sizing: border-box !important;
+  padding: 8px 10px !important;
+}
+
+.sector-picks__heading-details {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+}
+
+.sector-picks__featured-heading {
+  flex: 0 0 auto !important;
+  color: #b9f4df !important;
+  font-size: 0.72rem !important;
+  font-weight: 800 !important;
+  white-space: nowrap !important;
+}
+
+.sector-picks__selected-sectors {
+  position: relative !important;
+  flex: 0 0 104px !important;
+  height: 104px !important;
+  min-height: 104px !important;
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  grid-template-rows: repeat(2, 38px) !important;
+  grid-auto-flow: row !important;
+  align-content: end !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin: 0 8px !important;
+  padding: 18px 8px 6px 8px !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  white-space: normal !important;
+}
+
+.sector-picks__selected-sectors-label {
+  display: none !important;
+}
+
+.sector-picks__selected-sector {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 2px !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  padding: 4px 4px 4px 8px !important;
+  background: #273940 !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  box-shadow: none !important;
+  color: #eef6f4 !important;
+  font-size: 0.68rem !important;
+}
+
+.sector-picks__selected-sector > span {
+  min-width: 0 !important;
+  max-width: none !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.sector-picks__selected-sector button {
+  width: 24px !important;
+  height: 24px !important;
+  flex: 0 0 24px !important;
+  border: 0 !important;
+  border-radius: 5px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #c7d5d7 !important;
+}
+
+.sector-picks__selected-sector button.sector-picks__selected-sector-remove {
+  order: 99 !important;
+  margin-left: 1px !important;
+  background: transparent !important;
+}
+
+.sector-picks__selection-content {
+  flex: 1 1 0 !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 6px 8px 0 8px !important;
+  box-sizing: border-box !important;
+}
+
+.sector-picks__selected-list {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-auto-rows: 70px !important;
+  gap: 6px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+}
+
+@media (max-width: 1100px) {
+  .sector-picks__selected-sectors {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  .sector-picks__selected-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}

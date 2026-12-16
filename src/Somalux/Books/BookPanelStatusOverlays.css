@@ -1,0 +1,40 @@
+
+
+.containerBKP--full-page > .welcome-bannerBKP {
+  display: none !important;
+}
+
+.welcome-bannerBKP {
+  background: var(--bg-dark);
+  padding: 1rem;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+  position: relative;
+  border: 1px solid var(--border-color);
+}
+
+.welcome-contentBKP {
+  text-align: center;
+}
+
+.welcome-contentBKP h3 {
+  font-size: 1.2rem;
+  color: var(--text-dark);
+  margin-bottom: 0.5rem;
+}
+
+.welcome-contentBKP p {
+  font-size: 0.9rem;
+  color: var(--text-light);
+  margin-bottom: 0;
+}
+
+.close-welcomeBKP {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-light);
+}

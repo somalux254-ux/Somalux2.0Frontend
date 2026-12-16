@@ -2,6 +2,7 @@ import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { BookCoverImage } from './BookCoverImage';
+import './BookPanelShelf.css';
 
 export const BookPanelShelf = ({
   isMounted,
@@ -76,7 +77,16 @@ export const BookPanelShelf = ({
           </header>
           <div className="book-ranking-listBKP">
             {selectedSectorBooks.slice(0, visibleSectorBookCount).map((book, index) => (
-              <motion.article key={book.id} className="book-ranking-itemBKP" initial={isMounted ? { opacity: 0, y: 8 } : false} animate={{ opacity: 1, y: 0 }} onClick={() => viewBookDetails(book)} tabIndex={0}>
+              <motion.article
+                key={book.id}
+                className="book-ranking-itemBKP"
+                initial={isMounted ? { opacity: 0.98, y: 1 } : false}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ layout: { duration: 0.16, ease: 'easeOut' }, opacity: { duration: 0.16 }, y: { duration: 0.16, ease: 'easeOut' } }}
+                layout="position"
+                onClick={() => viewBookDetails(book)}
+                tabIndex={0}
+              >
                 <span className="book-ranking-numberBKP">{index + 1}</span>
                 <BookCoverImage book={book} className="book-ranking-coverBKP" />
                 <div className="book-ranking-infoBKP"><h3>{book.title}</h3><p>{book.author || 'Unknown author'}</p><p>{book.description || book.genre}</p></div>

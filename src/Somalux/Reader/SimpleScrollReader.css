@@ -115,6 +115,11 @@
   box-sizing: border-box;
 }
 
+.ssr-overlay::before {
+  content: '';
+  display: none;
+}
+
 .ssr-container {
   display: flex;
   flex-direction: column;
@@ -1321,8 +1326,8 @@
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    rgba(0, 168, 216, 0.4) 0%,
-    rgba(0, 168, 216, 0.2) 50%,
+    rgba(255, 215, 0, 0.4) 0%,
+    rgba(255, 140, 0, 0.2) 50%,
     transparent 100%
   );
   animation: orb-glow-pulse 2.5s ease-in-out infinite;
@@ -2489,7 +2494,7 @@
   font-weight: 700;
   background: rgba(12, 109, 88, 0.2);
   padding: 5px 10px;
-  border-radius: 6px;
+  border-radius:  6px;
   flex-shrink: 0;
   border: 1px solid rgba(12, 109, 88, 0.3);
   letter-spacing: 0.5px;
@@ -2498,7 +2503,7 @@
 .ssr-bookmarks-page-item-actions {
   display: flex;
   gap: 6px;
-  flex-shrink: 0;
+  flex-shrink:  0;
 }
 
 .ssr-bookmarks-page-summary-btn,
@@ -2863,6 +2868,7 @@ html[data-theme="light"] .ssr-page {
 [data-theme="light"] .ssr-overlay.ssr-past-paper-reader .ssr-page-indicator,
 [data-theme="light"] .ssr-overlay.ssr-past-paper-reader .ssr-close-corner-btn,
 [data-theme="light"] .ssr-overlay.ssr-past-paper-reader .ssr-icon-btn,
+[data-theme="light"] .ssr-overlay.ssr-past-paper-reader .ssr-toc-item,
 [data-theme="light"] .ssr-overlay.ssr-past-paper-reader .ssr-toc-item,
 [data-theme="light"] .ssr-overlay.ssr-past-paper-reader .ssr-toc-header h3 {
   color: #fff !important;

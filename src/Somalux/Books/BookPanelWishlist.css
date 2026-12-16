@@ -1,0 +1,253 @@
+
+
+.containerBKP--full-page > .wishlist-toggleBKP, .containerBKP--full-page > .wishlist-panelBKP {
+  display: none !important;
+}
+
+.wishlist-panelBKP {
+  position: fixed;
+  top: 10%;
+  right: 0;
+  width: 230px;
+  height: 100vh;
+  background: var(--bg-dark);
+  box-shadow: -2px 0 10px rgba(0, 0, 0, 0.3);
+  z-index: 1000;
+  padding: 20px;
+  overflow-y: auto;
+  border-left: 1px solid var(--border-color);
+}
+
+.wishlist-headerBKP {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.wishlist-titleBKP {
+  margin: 0;
+  font-size: 1.2rem;
+  color: var(--text-dark);
+}
+
+.wishlist-close-buttonBKP {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--error);
+  padding: 5px;
+}
+
+.wishlist-close-buttonBKP:hover {
+  color: var(--text-dark);
+}
+
+.wishlist-toggleBKP {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-dark);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: none;
+  z-index: 999;
+  font-size: 1.2rem;
+}
+
+.wishlist-toggleBKP svg {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px;
+  min-height: 20px;
+  flex-shrink: 0;
+  color: #6366f1 !important;
+}
+
+.wishlist-countBKP {
+  position: absolute;
+  top: 0;
+  right: 0;
+  background: transparent;
+  color: #ef4444;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-weight: 900;
+}
+
+.wishlist-booksBKP {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.wishlist-book-itemBKP {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s;
+  background: var(--bg-dark);
+}
+
+.wishlist-book-itemBKP:hover {
+  background: rgba(134, 150, 160, 0.1);
+}
+
+.wishlist-book-coverBKP {
+  width: 50px;
+  height: 70px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.wishlist-book-infoBKP {
+  flex: 1;
+}
+
+.wishlist-book-infoBKP h4 {
+  margin: 0 0 5px 0;
+  font-size: 0.9rem;
+  color: var(--text-dark);
+}
+
+.wishlist-book-infoBKP p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-light);
+}
+
+.wishlist-remove-buttonBKP {
+  background: none;
+  border: none;
+  color: var(--error);
+  cursor: pointer;
+  margin-left: auto;
+}
+
+.wishlist-emptyBKP {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 0;
+  text-align: center;
+}
+
+.wishlist-emptyBKP p {
+  margin-top: 15px;
+  color: var(--text-light);
+}
+
+@media (max-width: 720px) {
+  .wishlist-panelBKP {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    right: auto;
+    width: 96%;
+    height: 60vh;
+    bottom: 6vh;
+    top: auto;
+    border-left: none;
+    border-radius: 12px 12px 0 0;
+    padding: 16px;
+  }
+
+  .wishlist-toggleBKP {
+    right: 16px;
+    bottom: 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  .wishlist-toggleBKP { right: 16px; bottom: 16px; width: 32px; height: 32px; }
+  .wishlist-toggleBKP svg { width: 16px !important; height: 16px !important; }
+}
+
+.recommendation-itemBKP {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  background: rgba(0, 168, 132, 0.05);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 1px solid transparent;
+  position: relative;
+  /* margin-bottom: 100px; */
+}
+
+.recommendation-itemBKP:hover {
+  background: rgba(0, 168, 132, 0.05);
+  border-color: #00a884;
+  transform: translateX(-4px);
+}
+
+.rec-book-imgBKP {
+  width: 55px;
+  height: 75px;
+  object-fit: cover;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.rec-book-infoBKP {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rec-book-titleBKP {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-dark);
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.3;
+}
+
+.rec-book-titleBKP {
+  display: none !important;
+}
+
+.rec-book-authorBKP {
+  font-size: 0.7rem;
+  color: var(--text-light);
+  margin: 0;
+}
+
+.rec-book-metaBKP {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 2px;
+}
+
+@media (max-width: 768px){
+  .wishlist-panelBKP{left:8px !important;right:8px !important;width:calc(100% - 16px) !important}
+}
+
+@media (max-width: 420px){
+  .wishlist-panelBKP{left:6px !important;right:6px !important;width:calc(100% - 12px) !important}
+}

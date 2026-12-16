@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FiCheck, FiChevronDown, FiChevronLeft, FiChevronRight, FiSearch } from 'react-icons/fi';
+import { FiCheck, FiChevronDown, FiChevronLeft, FiChevronRight, FiHeart, FiSearch } from 'react-icons/fi';
 import { fetchBooks, deleteBook, updateBook, getBookCoverUrl } from './api';
 import { createCategory, fetchCategories } from '../Category/categoryApi';
 import { syncGitHubBooks } from './githubFolderImportApi';
@@ -33,6 +33,30 @@ const highlightSearchText = (text, searchText) => {
   if (start === 0) return value;
   if (start < value.length) parts.push(value.slice(start));
   return parts;
+};
+
+const formatTimeSince = (dateValue) => {
+  const timestamp = new Date(dateValue).getTime();
+  if (!Number.isFinite(timestamp)) return '';
+
+  const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} day${days === 1 ? '' : 's'} ago`;
+
+  const weeks = Math.floor(days / 7);
+  if (weeks < 5) return `${weeks} week${weeks === 1 ? '' : 's'} ago`;
+
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months} month${months === 1 ? '' : 's'} ago`;
+
+  const years = Math.floor(days / 365);
+  return `${years} year${years === 1 ? '' : 's'} ago`;
 };
 
 const AdminBookCover = ({ row }) => {
@@ -160,6 +184,8 @@ const Books = ({ userProfile }) => {
   const [useCustomCategory, setUseCustomCategory] = useState(false);
   const [customCategory, setCustomCategory] = useState('');
   const [syncingGitHub, setSyncingGitHub] = useState(false);
+  const [displayFeaturedCount, setDisplayFeaturedCount] = useState(0);
+  const [togglingDisplayId, setTogglingDisplayId] = useState(null);
   const searchFieldRef = useRef(null);
   const searchInputRef = useRef(null);
   const githubSyncStartedRef = useRef(false);
@@ -265,6 +291,27 @@ const Books = ({ userProfile }) => {
     // Reload when the current page/filter changes so Realtime uses current values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, search, sort.col, sort.dir, userProfile]);
+
+  useEffect(() => {
+    if (!userProfile) return undefined;
+
+    let active = true;
+    const loadFeaturedCount = async () => {
+      const { count: featuredCount, error } = await supabase
+        .from('books')
+        .select('id', { count: 'exact', head: true })
+        .eq('is_carousel_featured', true);
+      if (!active) return;
+      if (error) {
+        setDisplayFeaturedCount(0);
+        return;
+      }
+      setDisplayFeaturedCount(featuredCount || 0);
+    };
+
+    loadFeaturedCount();
+    return () => { active = false; };
+  }, [userProfile, rows]);
 
   const canEdit = (row) => {
     if (isAdmin) return true;
@@ -598,6 +645,36 @@ const Books = ({ userProfile }) => {
 
   const toggleSort = (col) => {
     setSort((s) => (s.col === col ? { col, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { col, dir: 'asc' }));
+  };
+
+  const toggleDisplayBook = async (row) => {
+    const isFeatured = Boolean(row.is_carousel_featured);
+    if (!isFeatured && displayFeaturedCount >= 30) {
+      showToast({ type: 'error', message: 'Display Books is full. Remove a liked book before adding another.' });
+      return;
+    }
+
+    setTogglingDisplayId(row.id);
+    try {
+      const { error } = await supabase
+        .from('books')
+        .update({ is_carousel_featured: !isFeatured })
+        .eq('id', row.id);
+      if (error) throw error;
+
+      setRows(current => current.map(item => (
+        item.id === row.id ? { ...item, is_carousel_featured: !isFeatured } : item
+      )));
+      setDisplayFeaturedCount(current => isFeatured ? Math.max(0, current - 1) : Math.min(30, current + 1));
+      showToast({
+        type: 'success',
+        message: isFeatured ? `${row.title} removed from Display Books.` : `${row.title} added to Display Books.`,
+      });
+    } catch (error) {
+      showToast({ type: 'error', message: error?.message || 'Could not update Display Books.' });
+    } finally {
+      setTogglingDisplayId(null);
+    }
   };
 
   return (
@@ -960,7 +1037,13 @@ const Books = ({ userProfile }) => {
                       <textarea className={`input book-edit-textarea${expandedEditFields.has('publisher') ? ' is-expanded' : ''}`} rows={expandedEditFields.has('publisher') ? 2 : 1} placeholder="Publisher" value={editDraft.publisher} onKeyDown={(e) => expandEditFieldOnEnter('publisher', e)} onChange={(e) => setEditDraft({ ...editDraft, publisher: e.target.value })} />
                     ) : (row.publisher || '—')}
                   </td>
-                  <td>{new Date(row.created_at).toLocaleDateString()}</td>
+                  <td>
+                    {row.created_at ? (
+                      <time dateTime={row.created_at} title={new Date(row.created_at).toLocaleString()}>
+                        {formatTimeSince(row.created_at)}
+                      </time>
+                    ) : '—'}
+                  </td>
                   <td>
                     {editingId === row.id ? (
                       <div className="book-edit-actions">
@@ -1037,6 +1120,26 @@ const Books = ({ userProfile }) => {
                       </div>
                     ) : (
                       <div className="actions books-row-actions">
+                        <button
+                          type="button"
+                          className="btn books-row-action"
+                          onClick={() => toggleDisplayBook(row)}
+                          disabled={!canEdit(row) || togglingDisplayId === row.id || (!row.is_carousel_featured && displayFeaturedCount >= 30)}
+                          title={row.is_carousel_featured ? 'Remove from Display Books' : 'Add to Display Books'}
+                          aria-label={`${row.is_carousel_featured ? 'Remove' : 'Add'} ${row.title} ${row.is_carousel_featured ? 'from' : 'to'} Display Books`}
+                          style={{
+                            color: row.is_carousel_featured ? '#ff4d67' : '#8696a0',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                          }}
+                        >
+                          <FiHeart
+                            aria-hidden="true"
+                            fill={row.is_carousel_featured ? 'currentColor' : 'none'}
+                          />
+                          {row.is_carousel_featured ? 'Liked' : 'Like'}
+                        </button>
                         <button 
                           className="btn books-row-action" 
                           onClick={() => startEdit(row)}
