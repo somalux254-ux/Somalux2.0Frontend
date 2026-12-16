@@ -116,7 +116,7 @@ export const BookPanelShelf = ({
           <section className="book-shelfBKP" id={`book-sector-shelf-${group.id}`} key={group.id}><h3 className="book-shelf-titleBKP">{group.name}</h3><div className="book-shelf-rowBKP"><AnimatePresence initial={false}>{group.books.map(renderBookCard)}</AnimatePresence></div></section>
         ))}
         {pageLoading && <div className="book-sector-loadingBKP">Loading more books...</div>}
-        {user && hasMore && <div className="book-scroll-sentinelBKP" ref={shelfScrollSentinelRef} />}
+        {hasMore && <div className="book-scroll-sentinelBKP" ref={shelfScrollSentinelRef} />}
       </div>
     </div>
   );

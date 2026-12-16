@@ -1,10 +1,35 @@
 import { supabase } from '../Books/supabaseClient';
 import { mergeBookCategories, isSyntheticCategoryId } from './defaultBookCategories';
 
-export async function fetchCategories() {
-  if (typeof localStorage !== 'undefined') {
-    localStorage.removeItem('categories_cache_v2');
+const CATEGORY_CACHE_KEY = 'categories_cache_v2';
+
+export function readCachedCategories() {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CATEGORY_CACHE_KEY) || 'null');
+    if (!parsed || !Array.isArray(parsed.rows)) return null;
+    return { ...parsed, rows: mergeBookCategories(parsed.rows) };
+  } catch {
+    return null;
   }
+}
+
+export function cacheCategories(rows) {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(CATEGORY_CACHE_KEY, JSON.stringify({ timestamp: Date.now(), rows }));
+  } catch {
+    // Browsers can block storage; the in-memory page will still work.
+  }
+}
+
+export function clearCachedCategories() {
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem(CATEGORY_CACHE_KEY);
+  }
+}
+
+export async function fetchCategories() {
   const pageSize = 500;
   const rows = [];
   let totalCount = null;
@@ -26,6 +51,7 @@ export async function fetchCategories() {
     if (totalCount === null && page.length < pageSize) break;
   }
 
+  cacheCategories(rows);
   return mergeBookCategories(rows);
 }
 
@@ -35,6 +61,7 @@ export async function updateCategory(id, values) {
   }
   const { data, error } = await supabase.from('categories').update(values).eq('id', id).select().maybeSingle();
   if (error) throw error;
+  clearCachedCategories();
   return data;
 }
 
@@ -44,10 +71,12 @@ export async function deleteCategory(id) {
   }
   const { error } = await supabase.from('categories').delete().eq('id', id);
   if (error) throw error;
+  clearCachedCategories();
 }
 
 export async function createCategory(values) {
   const { data, error } = await supabase.from('categories').insert(values).select().maybeSingle();
   if (error) throw error;
+  clearCachedCategories();
   return data;
 }

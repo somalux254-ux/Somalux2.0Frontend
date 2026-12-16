@@ -18,7 +18,7 @@ import { AppsTab } from './tabs/AppsTab';
 import { AboutUsTab } from './tabs/AboutUsTab';
 import PremiumPanel from '../Subscriptions/PremiumPanel';
 import SubscriptionModal from '../Subscriptions/SubscriptionModal';
-import VerificationBadge from '../Admin/VerificationBadge';
+import VerificationBadge from '../Admin/Verify/VerificationBadge';
 import { supabase } from '../Books/supabaseClient';
 import { applyAppTheme, getInitialTheme } from '../../theme';
 

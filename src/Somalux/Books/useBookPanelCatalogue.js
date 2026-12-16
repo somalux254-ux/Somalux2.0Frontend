@@ -5,8 +5,10 @@ import { perfOptimizer } from '../../utils/performanceOptimizer';
 import { indexedDBCache } from '../../utils/indexedDBCache';
 import { fetchBooksOptimized } from '../../utils/optimizedQueries';
 
-export const BOOKS_PER_PAGE = 20;
+export const BOOKS_PER_PAGE = 10;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const PAGE_CACHE_SIZE_KEY = 'catalogue_page_size_v2';
+const PAGE_CACHE_VERSION = '10-exact-count';
 
 export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShowNetworkModal }) => {
   const [books, setBooks] = useState([]);
@@ -20,6 +22,7 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
   currentPageRef.current = currentPage;
   const booksFetchesRef = useRef(new Map());
   const fetchSearchRef = useRef(null);
+  const pageCacheReadyRef = useRef(null);
 
   const clearSearchCaches = useCallback(() => {
     try {
@@ -34,15 +37,15 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
 
   const getCachedPageEntry = useCallback((page) => {
     try {
-      const raw = localStorage.getItem(`books_page_v2_${page}`);
+      const raw = localStorage.getItem(`books_page_v3_${page}`);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.data) || parsed.data.length === 0 || !parsed.ts) {
-        if (parsed) localStorage.removeItem(`books_page_${page}`);
+        if (parsed) localStorage.removeItem(`books_page_v3_${page}`);
         return null;
       }
       if (Date.now() - parsed.ts > CACHE_TTL_MS) {
-        localStorage.removeItem(`books_page_${page}`);
+        localStorage.removeItem(`books_page_v3_${page}`);
         return null;
       }
       return parsed;
@@ -53,18 +56,18 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
 
   const setCachedPage = useCallback((page, data, pageHasMore = data.length >= BOOKS_PER_PAGE) => {
     try {
-      localStorage.setItem(`books_page_v2_${page}`, JSON.stringify({ ts: Date.now(), data, hasMore: pageHasMore }));
-      const pages = JSON.parse(localStorage.getItem('books_pages_loaded') || '[]');
+      localStorage.setItem(`books_page_v3_${page}`, JSON.stringify({ ts: Date.now(), data, hasMore: pageHasMore, pageSize: BOOKS_PER_PAGE }));
+      const pages = JSON.parse(localStorage.getItem('books_pages_v3_loaded') || '[]');
       if (!pages.includes(page)) {
         const next = [...pages, page].sort((first, second) => first - second);
-        localStorage.setItem('books_pages_loaded', JSON.stringify(next));
+        localStorage.setItem('books_pages_v3_loaded', JSON.stringify(next));
       }
     } catch {}
   }, []);
 
   const getSearchCachedPage = useCallback((term, page) => {
     try {
-      const key = `search_cache_${term.trim().toLowerCase()}_page_${page}`;
+      const key = `search_cache_v2_${term.trim().toLowerCase()}_page_${page}`;
       const cached = JSON.parse(localStorage.getItem(key) || 'null');
       if (!cached?.ts || !Array.isArray(cached.data) || cached.data.length === 0 || Date.now() - cached.ts > CACHE_TTL_MS) {
         if (cached) localStorage.removeItem(key);
@@ -78,9 +81,31 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
 
   const setSearchCachedPage = useCallback((term, page, data, pageHasMore) => {
     try {
-      const key = `search_cache_${term.trim().toLowerCase()}_page_${page}`;
+      const key = `search_cache_v2_${term.trim().toLowerCase()}_page_${page}`;
       localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data, hasMore: pageHasMore }));
     } catch {}
+  }, []);
+
+  const ensurePageCacheVersion = useCallback(() => {
+    if (!pageCacheReadyRef.current) {
+      pageCacheReadyRef.current = (async () => {
+        try {
+          if (localStorage.getItem(PAGE_CACHE_SIZE_KEY) === PAGE_CACHE_VERSION) return;
+        } catch {}
+
+        await indexedDBCache.clearBooks();
+        try {
+          const keysToRemove = [];
+          for (let index = 0; index < localStorage.length; index += 1) {
+            const key = localStorage.key(index);
+            if (key?.startsWith('books_page_') || key === 'books_pages_loaded') keysToRemove.push(key);
+          }
+          keysToRemove.forEach(key => localStorage.removeItem(key));
+          localStorage.setItem(PAGE_CACHE_SIZE_KEY, PAGE_CACHE_VERSION);
+        } catch {}
+      })();
+    }
+    return pageCacheReadyRef.current;
   }, []);
 
   const clearBookCaches = useCallback(async () => {
@@ -163,6 +188,7 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
 
     const request = (async () => {
       try {
+        await ensurePageCacheVersion();
         const replacePage = pageBooks => {
           if (page === 1) {
             setBooks(pageBooks);
@@ -178,7 +204,7 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
 
         let cachedPage = null;
         if (!forceRefresh) {
-          const memoryCached = perfOptimizer.getMemoryCache(`books_page_${page}`);
+          const memoryCached = perfOptimizer.getMemoryCache(`books_page_v3_${page}`);
           if (memoryCached && Array.isArray(memoryCached.books) && memoryCached.books.length > 0) {
             cachedPage = { data: memoryCached.books, hasMore: memoryCached.hasMore ?? true };
           }
@@ -210,7 +236,7 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
         replacePage(mapped);
         setHasMore(nextHasMore);
         if (updatePage) setCurrentPage(page);
-        perfOptimizer.setMemoryCache(`books_page_${page}`, { books: mapped, hasMore: nextHasMore }, 5 * 60 * 1000);
+        perfOptimizer.setMemoryCache(`books_page_v3_${page}`, { books: mapped, hasMore: nextHasMore }, 5 * 60 * 1000);
         await indexedDBCache.saveBooks(page, mapped, 24);
         setCachedPage(page, mapped, nextHasMore);
       } catch {
@@ -227,7 +253,7 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
     } finally {
       booksFetchesRef.current.delete(requestKey);
     }
-  }, [getCachedPageEntry, mapRowToUi, setCachedPage, setNetworkRetryPage, setShowNetworkModal, withQueryTimeout]);
+  }, [ensurePageCacheVersion, getCachedPageEntry, mapRowToUi, setCachedPage, setNetworkRetryPage, setShowNetworkModal, withQueryTimeout]);
 
   const fetchSearch = useCallback(async (term, page = 1) => {
     try {

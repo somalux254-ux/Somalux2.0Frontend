@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FiBookOpen, FiFileText, FiFolder, FiUpload, FiX, FiCheckCircle, FiRefreshCw, FiPlus } from 'react-icons/fi';
-import { createUniversitySubmission, fetchUniversities } from './campusApi';
+import { createUniversitySubmission, fetchUniversities } from './Universities/campusApi';
 import { clearPastPapersCache } from '../PastPapers/pastPapersApi';
 import {
   cancelFolderImport,

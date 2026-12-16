@@ -4,11 +4,22 @@ import { BookCoverImage } from './BookCoverImage';
 import { supabase } from './supabaseClient';
 import './DisplayBooks.css';
 
+const FEATURED_BOOKS_CACHE_KEY = 'book_carousel_featured_v1';
+const getCachedFeaturedBooks = () => {
+  try {
+    const cached = JSON.parse(localStorage.getItem(FEATURED_BOOKS_CACHE_KEY) || 'null');
+    if (Array.isArray(cached?.books)) {
+      return cached.books;
+    }
+  } catch {}
+  return null;
+};
+
 export const DisplayBooks = ({ books = [] }) => {
   const [slotIndexes, setSlotIndexes] = useState([0, 1]);
   const nextSlotRef = useRef(1);
   const [paused, setPaused] = useState(false);
-  const [featuredBooks, setFeaturedBooks] = useState(null);
+  const [featuredBooks, setFeaturedBooks] = useState(getCachedFeaturedBooks);
 
   const newestBooks = useMemo(() => (
     [...books]
@@ -27,11 +38,16 @@ export const DisplayBooks = ({ books = [] }) => {
       .limit(30)
       .then(({ data, error }) => {
         if (!active) return;
-        setFeaturedBooks(error ? null : (data || []).map(book => ({
+        if (error) return;
+        const mappedBooks = (data || []).map(book => ({
           ...book,
           bookImage: book.cover_image_url || null,
           createdAt: book.created_at,
-        })));
+        }));
+        setFeaturedBooks(mappedBooks);
+        try {
+          localStorage.setItem(FEATURED_BOOKS_CACHE_KEY, JSON.stringify({ timestamp: Date.now(), books: mappedBooks }));
+        } catch {}
       })
       .catch(() => {
         if (active) setFeaturedBooks(null);
@@ -40,7 +56,7 @@ export const DisplayBooks = ({ books = [] }) => {
     return () => { active = false; };
   }, []);
 
-  const carouselBooks = featuredBooks ?? newestBooks;
+  const carouselBooks = featuredBooks?.length ? featuredBooks : newestBooks;
   const visibleBooks = slotIndexes
     .map(index => carouselBooks[index % carouselBooks.length])
     .filter(Boolean);
@@ -92,7 +108,8 @@ export const DisplayBooks = ({ books = [] }) => {
                 book={book}
                 loading="eager"
                 decoding="sync"
-                fetchPriority={slotIndex === 0 ? 'high' : 'auto'}
+                fetchPriority="high"
+                requestPriority={100 - slotIndex}
                 orderedFetch
               />
             </motion.div>

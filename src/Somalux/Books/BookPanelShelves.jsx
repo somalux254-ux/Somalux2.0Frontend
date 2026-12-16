@@ -16,6 +16,7 @@ export const BookPanelShelves = ({
   showSectorList,
   showAllSectorPage,
   hasMore,
+  hasMoreSectorGroups,
   shelfScrollSentinelRef,
   renderBookCard,
 }) => (
@@ -44,7 +45,7 @@ export const BookPanelShelves = ({
             </div>
           </section>
         ))}
-        {hasMore && <div className="book-scroll-sentinelBKP" ref={shelfScrollSentinelRef} aria-hidden="true" />}
+        {(hasMore || hasMoreSectorGroups) && <div className="book-scroll-sentinelBKP" ref={shelfScrollSentinelRef} aria-hidden="true" />}
       </div>
     )}
   </>

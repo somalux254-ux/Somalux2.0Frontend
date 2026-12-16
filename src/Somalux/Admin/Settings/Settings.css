@@ -1,0 +1,98 @@
+.settings-tree {
+    margin-top: 6px;
+}
+
+.settings-branch {
+    position: relative;
+    padding-left: 14px;
+}
+
+.settings-branch::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 5px;
+    width: 2px;
+    border-radius: 2px;
+    background: #2a3942;
+}
+
+.settings-children {
+    margin-top: 8px;
+    margin-left: 6px;
+    padding-left: 12px;
+    border-left: 1px dashed #2a3942;
+}
+
+.settings-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    cursor: pointer;
+}
+
+.settings-check-title {
+    color: #e9edef;
+    font-weight: 600;
+}
+
+.muted {
+    color: #8696a0;
+}
+
+.muted.small {
+    font-size: 12px;
+}
+
+.cap {
+    text-transform: capitalize;
+}
+
+.option-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.option-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid #2a3942;
+    border-radius: 10px;
+    background: #0b1216;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.option-card:hover {
+    border-color: #00a884;
+}
+
+.option-card.active {
+    border-color: #00a884;
+    background: rgba(0, 168, 132, 0.08);
+}
+
+.roles-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.role-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border: 1px solid #2a3942;
+    border-radius: 999px;
+    background: #0b1216;
+}
+
+.role-chip input {
+    margin: 0;
+}

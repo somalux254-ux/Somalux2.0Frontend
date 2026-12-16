@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { fetchStats, fetchViewDetails } from './api';
-import { syncGitHubBooks } from './githubFolderImportApi';
+import { syncGitHubBooks } from './GitHub/githubFolderImportApi';
 import { FiX, FiEye, FiGithub } from 'react-icons/fi';
 import { Box, Grid, Card, CardContent, Typography, Divider } from '@mui/material';
 import profilePlaceholder from '../../Assets/user-profile.svg';
 
+import './Dashboard.css';
 import {
   LineChart,
   Line,

@@ -9,7 +9,7 @@ import {
   subscribeToPastPapers,
   getPastPaperSignedUrl
 } from './pastPapersApi';
-import { fetchUniversities } from '../Admin/campusApi';
+import { fetchUniversities } from '../Admin/Universities/campusApi';
 import { AuthModal } from '../../auth/AuthModal';
 import SimpleScrollReader from '../Reader/SimpleScrollReader';
 import { pushBackAction, popBackAction } from '../Services/backNavigation';

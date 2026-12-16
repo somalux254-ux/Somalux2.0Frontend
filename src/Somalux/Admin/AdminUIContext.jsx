@@ -99,23 +99,24 @@ export const AdminUIProvider = ({ children }) => {
             </div>
             <div className="actions confirm-actions" style={{ padding: '16px 24px 20px', justifyContent: 'space-between' }}>
               <button
-                className={`btn ${confirmState.variant === 'danger' ? 'danger' : 'primary'}`}
-                style={{ marginLeft: 0 }}
-                onClick={() => {
-                  confirmState.resolve(true);
-                  closeConfirm();
-                }}
-              >
-                {confirmState.confirmLabel || 'Confirm'}
-              </button>
-              <button
                 className="btn"
+                style={{ height: 40, borderRadius: 10, border: 'none' }}
                 onClick={() => {
                   confirmState.resolve(false);
                   closeConfirm();
                 }}
               >
                 {confirmState.cancelLabel || 'Cancel'}
+              </button>
+              <button
+                className={`btn ${confirmState.variant === 'danger' ? 'danger' : 'primary'}`}
+                style={{ marginLeft: 0, height: 40, borderRadius: 10, border: 'none' }}
+                onClick={() => {
+                  confirmState.resolve(true);
+                  closeConfirm();
+                }}
+              >
+                {confirmState.confirmLabel || 'Confirm'}
               </button>
             </div>
           </div>

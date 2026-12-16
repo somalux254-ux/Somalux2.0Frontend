@@ -1,0 +1,115 @@
+.email-sender-page {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 24px;
+    background: #020817;
+    color: #e5e7eb;
+}
+
+.email-sender-card {
+    width: 100%;
+    max-width: 640px;
+    box-sizing: border-box;
+    align-self: flex-start;
+    padding: 24px 24px 32px;
+    border: 1px solid #1f2937;
+    border-radius: 12px;
+    background: #020617;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.email-sender-card h1 {
+    margin: 0 0 8px;
+    font-size: 24px;
+}
+
+.email-sender-description {
+    margin: 0 0 20px;
+    color: #9ca3af;
+    font-size: 14px;
+}
+
+.email-sender-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.email-sender-field label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+}
+
+.email-sender-control {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1px solid #374151;
+    border-radius: 8px;
+    background: #020617;
+    color: #e5e7eb;
+    font: inherit;
+    font-size: 14px;
+}
+
+.email-sender-control:focus {
+    border-color: #22c55e;
+    outline: 1px solid #22c55e;
+}
+
+.email-sender-control--message {
+    resize: vertical;
+}
+
+.email-sender-status {
+    padding: 8px 10px;
+    border: 1px solid;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.email-sender-status--success {
+    border-color: #16a34a;
+    background: rgba(22, 163, 74, 0.15);
+    color: #bbf7d0;
+}
+
+.email-sender-status--error {
+    border-color: #ef4444;
+    background: rgba(220, 38, 38, 0.15);
+    color: #fecaca;
+}
+
+.email-sender-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 8px;
+}
+
+.email-sender-actions button {
+    padding: 10px 18px;
+    border: 0;
+    border-radius: 999px;
+    background: #22c55e;
+    color: #020617;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.email-sender-actions button:disabled {
+    background: #4b5563;
+    cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+    .email-sender-page {
+        padding: 16px;
+    }
+
+    .email-sender-card {
+        padding: 20px 16px 24px;
+    }
+}

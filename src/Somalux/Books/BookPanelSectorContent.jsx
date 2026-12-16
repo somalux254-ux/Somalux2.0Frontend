@@ -25,6 +25,7 @@ export const BookPanelSectorContent = ({
   handleOpenPopularSectorPage,
   recentBooks,
   orderedSectorGroups,
+  hasMoreSectorGroups,
   handleOpenSectorGrid,
   showSectorList,
   hasMore,
@@ -76,6 +77,7 @@ export const BookPanelSectorContent = ({
             onOpenPopularSectorPage={handleOpenPopularSectorPage}
             recentBooks={recentBooks}
             orderedSectorGroups={orderedSectorGroups}
+            hasMoreSectorGroups={hasMoreSectorGroups}
             onOpenSectorGrid={handleOpenSectorGrid}
             showSectorList={showSectorList}
             showAllSectorPage={showAllSectorPage}
@@ -91,7 +93,7 @@ export const BookPanelSectorContent = ({
           {activeSector === 'all' && (
             <div className="book-sector-sortBKP">
               <label htmlFor="sector-grid-sort">Sort</label>
-              <select id="sector-grid-sort" value={gridSortBy} onChange={event => { setGridSortBy(event.target.value); setGridVisibleBookCount(8); }}>
+              <select id="sector-grid-sort" value={gridSortBy} onChange={event => { setGridSortBy(event.target.value); setGridVisibleBookCount(10); }}>
                 <option value="default">Default</option>
                 <option value="title">Title (A-Z)</option>
                 <option value="author">Author (A-Z)</option>
@@ -103,7 +105,7 @@ export const BookPanelSectorContent = ({
             <AnimatePresence initial={false}>{sortedSelectedSectorBooks.slice(0, gridVisibleBookCount).map(renderBookCard)}</AnimatePresence>
             {!sectorLoading && selectedSectorBooks.length === 0 && <p>No books in this sector.</p>}
             {pageLoading && <div className="book-sector-loadingBKP" role="status" aria-label="Loading more books"><span className="book-loading-spinnerBKP" aria-hidden="true" /></div>}
-            {user && (hasMore || gridVisibleBookCount < selectedSectorBooks.length) && <div className="book-scroll-sentinelBKP" ref={gridListSentinelRef} aria-hidden="true" />}
+            {(hasMore || gridVisibleBookCount < selectedSectorBooks.length) && <div className="book-scroll-sentinelBKP" ref={gridListSentinelRef} aria-hidden="true" />}
           </div>
         </section>
       )}

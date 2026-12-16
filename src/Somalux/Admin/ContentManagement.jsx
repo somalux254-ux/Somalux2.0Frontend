@@ -1,47 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Books from './Books';
-import UniversitiesManagement from './UniversitiesManagement';
-import PastPapersManagement from './PastPapersManagement';
-
-const tabStyles = `
-  .content-tabs {
-    display: flex;
-    width: 100%;
-    margin-bottom: 8px;
-  }
-  .content-tab {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 6px 12px;
-    background: transparent !important;
-    border: none;
-    color: #8696a0;
-    cursor: pointer;
-    font-size: 14px;
-    font-weight: 500;
-    -webkit-tap-highlight-color: transparent;
-    outline: none;
-    background-color: transparent !important;
-  }
-  .content-tab.active {
-    color: #00a884;
-    background: transparent !important;
-    background-color: transparent !important;
-  }
-  .content-page-tabs .content-tab:hover,
-  .content-page-tabs .content-tab:active,
-  .content-page-tabs .content-tab:focus,
-  .content-page-tabs .content-tab:focus-visible,
-  .content-page-tabs .content-tab.active {
-    background: transparent !important;
-    background-color: transparent !important;
-    box-shadow: none !important;
-    outline: none !important;
-  }
-`;
+import UniversitiesManagement from './Universities/UniversitiesManagement';
+import PastPapersManagement from './PastPapers/PastPapersManagement';
+import './ContentManagement.css';
 
 const ContentManagement = ({ userProfile }) => {
   const [searchParams] = useSearchParams();
@@ -57,13 +19,6 @@ const ContentManagement = ({ userProfile }) => {
       setActiveTab('books');
     }
   }, [searchParams]);
-
-  React.useEffect(() => {
-    const styleTag = document.createElement('style');
-    styleTag.innerHTML = tabStyles;
-    document.head.appendChild(styleTag);
-    return () => styleTag.remove();
-  }, []);
 
   return (
     <div className="content-page">

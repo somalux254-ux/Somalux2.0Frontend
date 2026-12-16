@@ -25,6 +25,12 @@ export const BookPanelBookCard = ({ book, index = 0, options = {}, onOpen, searc
     : shelfMode === 'recent'
       ? options.recentPhase
       : options.readingPhase;
+  const isLeadShelfCover = shelfMode !== null && slotIndex === 0;
+  const isPriorityRowCover = slotIndex < 3;
+  const coverPriorityProps = {
+    fetchPriority: 'auto',
+    requestPriority: isPriorityRowCover ? 3 - slotIndex : 0,
+  };
   const coverImage = hasAnimatedSlot ? (
     <div className="book-popular-cover-stackBKP">
       <AnimatePresence initial={false}>
@@ -36,12 +42,12 @@ export const BookPanelBookCard = ({ book, index = 0, options = {}, onOpen, searc
           exit={{ opacity: 0 }}
           transition={{ opacity: { duration: 7.2, ease: [0.65, 0, 0.35, 1] } }}
         >
-          <BookCoverImage book={book} className="book-coverBKP" loading="lazy" decoding="async" orderedFetch />
+          <BookCoverImage book={book} className="book-coverBKP" loading={isLeadShelfCover ? 'eager' : 'lazy'} decoding="async" orderedFetch {...coverPriorityProps} />
         </motion.div>
       </AnimatePresence>
     </div>
   ) : (
-    <BookCoverImage book={book} className="book-coverBKP" loading="lazy" decoding="async" orderedFetch />
+    <BookCoverImage book={book} className="book-coverBKP" loading={isLeadShelfCover ? 'eager' : 'lazy'} decoding="async" orderedFetch {...coverPriorityProps} />
   );
   const cardKey = hasAnimatedSlot
     ? `${shelfMode}-slot-${slotIndex}`

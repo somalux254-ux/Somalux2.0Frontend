@@ -2,10 +2,8 @@
 import React, { useState, useEffect, useCallback, useRef, useLayoutEffect } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
-import { Document, Page, pdfjs } from 'react-pdf';
-import 'react-pdf/dist/Page/AnnotationLayer.css';
-import 'react-pdf/dist/Page/TextLayer.css';
-import { FiX, FiPlay, FiPause, FiList, FiDownload, FiBookmark } from 'react-icons/fi';
+import { pdfjs } from 'react-pdf';
+import { FiBookmark } from 'react-icons/fi';
 import { PDFDocument } from 'pdf-lib';
 import saveAs from 'file-saver';
 import SummaryModal from './SummaryModal';
@@ -15,7 +13,11 @@ import TextSelectionPanel from './TextSelectionPanel';
 import useWPSPrecisionSelectionPerfect from './useWPSPrecisionSelectionPerfect';
 import { generateSummaryDocument } from '../../utils/generateWordDoc';
 import useMobileZoomGestures from './useMobileZoomGestures';
-import ZoomClarity from './ZoomClarity';
+import SimpleScrollPdfPages from './SimpleScrollPdfPages';
+import SimpleScrollReaderHeader from './SimpleScrollReaderHeader';
+import SimpleScrollNavigation from './SimpleScrollNavigation';
+import SimpleScrollFloatingAudioPlayer from './SimpleScrollFloatingAudioPlayer';
+import SimpleScrollBookmarksPage from './SimpleScrollBookmarksPage';
 import { getPersistentPdfSource } from '../../utils/persistentPdfCache';
 import { SystemBars } from '../../theme';
 import loadingSvg from './loading.svg';
@@ -1214,191 +1216,52 @@ const SimpleScrollReader = ({ src, title, author, onClose, onAudioClose, sampleT
   };
 
   if (!isOpen) {
-    if (!isAudioPlaying && !isPaused) return null;
-
     return (
-      <div className="ssr-floating-audio-player" role="region" aria-label={`Reading ${title}`}>
-        <div className="ssr-floating-audio-info">
-          <img className="ssr-floating-audio-icon" src="/Som96.png" alt="" aria-hidden="true" />
-          <div className="ssr-floating-audio-copy">
-            <span className="ssr-floating-audio-title">{title}</span>
-            <span className="ssr-floating-audio-page">{isAudioPlaying ? 'Reading' : 'Paused'} · Page {audioPageIndex}</span>
-          </div>
-        </div>
-        <button
-          type="button"
-          className="ssr-floating-audio-action"
-          onClick={toggleAudio}
-          aria-label={isAudioPlaying ? 'Pause reading' : 'Resume reading'}
-          title={isAudioPlaying ? 'Pause reading' : 'Resume reading'}
-        >
-          {isAudioPlaying ? <FiPause size={17} /> : <FiPlay size={17} />}
-        </button>
-        <button
-          type="button"
-          className="ssr-floating-audio-close"
-          aria-label="Close reading"
-          title="Close reading"
-          onClick={() => {
-            stopAudio();
-            onAudioClose?.();
-          }}
-        >
-          <FiX size={18} />
-        </button>
-      </div>
+      <SimpleScrollFloatingAudioPlayer
+        title={title}
+        audioPageIndex={audioPageIndex}
+        isAudioPlaying={isAudioPlaying}
+        isPaused={isPaused}
+        onToggleAudio={toggleAudio}
+        onClose={() => {
+          stopAudio();
+          onAudioClose?.();
+        }}
+      />
     );
   }
 
   return (
     <div className={`ssr-overlay ${readerClassName}`.trim()} style={{ pointerEvents: 'none' }}>
       <div className="ssr-container" onClick={e => e.stopPropagation()} style={{ pointerEvents: 'auto' }}>
-        {/* Header with page indicator */}
-        <div className="ssr-header">
-          <div className="ssr-title-section">
-            <div className="ssr-title-line">
-              {/* Bookmark current page button - kept before the title */}
-              <button 
-                onClick={() => toggleBookmark(currentPage)}
-                className={`ssr-icon-btn ssr-bookmark-btn-desktop ${bookmarks.has(currentPage) ? 'active' : ''}`}
-                title={bookmarks.has(currentPage) ? 'Remove bookmark' : 'Add bookmark'}
-              >
-                ⭐
-              </button>
-
-              <button 
-                onClick={() => toggleBookmark(currentPage)}
-                className={`ssr-icon-btn ssr-bookmark-btn-mobile ${bookmarks.has(currentPage) ? 'active' : ''}`}
-                title={bookmarks.has(currentPage) ? 'Remove bookmark' : 'Add bookmark'}
-              >
-                <FiBookmark size={18} fill={bookmarks.has(currentPage) ? 'currentColor' : 'none'} />
-              </button>
-              <h2 className="ssr-title">{title}</h2>
-              <div ref={zoomIndicatorRef} className="ssr-zoom-indicator" aria-live="polite" title="Current zoom">
-                {getZoomPercent(isMobileDevice ? mobileScale : scale)}%
-              </div>
-            </div>
-            {author && <p className="ssr-author">{author}</p>}
-          </div>
-          
-          <div className="ssr-top-controls">
-            {/* Audio progress indicator - show page reading */}
-            {/* Container for buttons that can be hidden/shown on mobile */}
-            <div className="ssr-mobile-controls-wrapper">
-            
-            {/* Icon buttons only - no containers */}
-            <button onClick={() => setShowTOC(!showTOC)} className="ssr-icon-btn ssr-toc-toggle" title="Toggle table of contents">
-              <FiList size={18} />
-            </button>
-
-            </div>
-
-            {/* Voice control stays visible when the other toolbar controls are collapsed. */}
-            <div className="ssr-audio-controls-group">
-              {!isAudioPlaying && !isPaused && (
-                <button type="button" onClick={(event) => { event.stopPropagation(); toggleAudio(); }} className="ssr-icon-btn" title="Play audio" aria-label="Play audio">
-                  ▶️
-                </button>
-              )}
-              {isAudioPlaying && (
-                <button type="button" onClick={(event) => { event.stopPropagation(); toggleAudio(); }} className="ssr-icon-btn active" title="Pause audio" aria-label="Pause audio">
-                  ⏸️
-                </button>
-              )}
-              {isPaused && (
-                <button type="button" onClick={(event) => { event.stopPropagation(); toggleAudio(); }} className="ssr-icon-btn" title="Resume audio" aria-label="Resume audio">
-                  ▶️
-                </button>
-              )}
-            </div>
-
-            {numPages && (
-              <div className="ssr-page-indicator">
-                <span className="ssr-page-num">{currentPage}</span>
-                <span className="ssr-page-sep">/</span>
-                <span className="ssr-page-total">{numPages}</span>
-              </div>
-            )}
-
-            <button onClick={onClose} className="ssr-close-corner-btn" title="Close (Esc)">
-              <FiX size={18} />
-            </button>
-          </div>
-
-        </div>
+        <SimpleScrollReaderHeader
+          title={title}
+          author={author}
+          currentPage={currentPage}
+          bookmarks={bookmarks}
+          onToggleBookmark={toggleBookmark}
+          zoomIndicatorRef={zoomIndicatorRef}
+          zoomPercent={getZoomPercent(isMobileDevice ? mobileScale : scale)}
+          onToggleTOC={() => setShowTOC(!showTOC)}
+          isAudioPlaying={isAudioPlaying}
+          isPaused={isPaused}
+          onToggleAudio={toggleAudio}
+          numPages={numPages}
+          onClose={onClose}
+        />
 
         {/* Main content area with TOC sidebar */}
         <div className="ssr-main-content">
-          {/* Table of Contents Sidebar - Toggleable like Edge */}
-          {showTOC && (
-            <div className="ssr-toc-sidebar">
-              <div className="ssr-toc-header">
-                <h3>Pages</h3>
-              </div>
-
-              {/* Bookmarks section */}
-              {getBookmarkedPages().length > 0 && (
-                <div className="ssr-bookmarks-section ssr-bookmarks-mobile">
-                  <div className="ssr-bookmarks-title">
-                    <span>⭐ Bookmarks</span>
-                    <button 
-                      onClick={openDownloadModal} 
-                      className="ssr-bookmark-export-btn"
-                      title="Download bookmarked pages"
-                    >
-                      <FiDownload size={14} />
-                    </button>
-                  </div>
-                  <div className="ssr-bookmarks-list">
-                    {getBookmarkedPages().map((page) => (
-                      <div
-                        key={`bookmark-${page}`}
-                        className={`ssr-bookmark-item ${currentPage === page ? 'active' : ''}`}
-                        onClick={() => jumpToPage(page)}
-                      >
-                        <span className="ssr-bookmark-page">⭐ {page}</span>
-                        <div className="ssr-bookmark-spacer"></div>
-                        <div className="ssr-bookmark-actions">
-                          <button
-                            className="ssr-bookmark-summary"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openSummary(page);
-                            }}
-                            title="View summary"
-                          >
-                            📋
-                          </button>
-                          <button
-                            className="ssr-bookmark-remove"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              toggleBookmark(page);
-                            }}
-                            title="Remove bookmark"
-                          >
-                            ✕
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="ssr-toc-list">
-                {numPages && Array.from({ length: numPages }, (_, idx) => idx + 1).map((page) => (
-                  <div
-                    key={page}
-                    className={`ssr-toc-item ${currentPage === page ? 'active' : ''}`}
-                    onClick={() => jumpToPage(page)}
-                  >
-                    <span className="ssr-toc-page">{page}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          <SimpleScrollNavigation
+            isOpen={showTOC}
+            numPages={numPages}
+            currentPage={currentPage}
+            bookmarkPages={getBookmarkedPages()}
+            onJumpToPage={jumpToPage}
+            onOpenSummary={openSummary}
+            onToggleBookmark={toggleBookmark}
+            onDownloadBookmarks={openDownloadModal}
+          />
 
           {/* Scroll area - continuous pages */}
           <div className={`ssr-scroll-area simple-scroll-reader ${isMobileDevice && mobileScale > DEFAULT_ZOOM ? 'mobile-zoom-active' : ''}`} ref={(el) => {
@@ -1442,95 +1305,26 @@ const SimpleScrollReader = ({ src, title, author, onClose, onAudioClose, sampleT
             ) : null}
 
             {hasPdfSource && documentSource && (
-              <div
-                style={isMobileDevice ? {
-                  width: '100%',
-                  willChange: 'contents',
-                  height: 'auto',
-                  display: 'block',
-                  pointerEvents: 'auto',
-                  backfaceVisibility: 'hidden',
-                  overflow: 'visible'
-                } : {}}
-              >
-                <Document
-                  file={documentSource}
-                  onLoadSuccess={handleDocumentLoad}
-                  onError={(error) => {
-                    setPdfError(true);
-                  }}
-                  loading={null}
-                  error={
-                    <div className="ssr-error">
-                      {pdfError 
-                        ? '❌ Failed to load PDF. The file may be corrupted or inaccessible. Please refresh and try again.'
-                        : 'Failed to load PDF. The file may be corrupted or inaccessible.'}
-                    </div>
-                  }
-                >
-                  {/* Keep a bounded render window so large PDFs do not exhaust Android memory. */}
-                  <ZoomClarity
-                    scale={effectiveScale}
-                    defaultScale={DEFAULT_ZOOM}
-                  >
-                    <div className="ssr-document">
-                    {numPages && Array.from({ length: numPages }, (_, idx) => {
-                      const pageNum = idx + 1;
-                      const isVisible = visiblePages.has(pageNum);
-                      const isCurrentPage = pageNum === currentPage;
-                      const enableTextLayer = shouldRenderTextLayer && (isCurrentPage || Math.abs(pageNum - currentPage) === 1);
-
-                      if (!isVisible) {
-                        return (
-                          <div
-                            key={pageNum}
-                            className="ssr-page ssr-page-placeholder"
-                            data-reader-page={pageNum}
-                            onDoubleClick={(event) => {
-                              event.stopPropagation();
-                              handlePageDoubleClick(pageNum);
-                            }}
-                            ref={(el) => {
-                              if (el) pageRefsMap.current[pageNum] = el;
-                            }}
-                            style={{ minHeight: '800px' }}
-                            aria-hidden="true"
-                          />
-                        );
-                      }
-
-                      return (
-                        <div
-                          key={pageNum}
-                          className="ssr-page"
-                          data-reader-page={pageNum}
-                          onDoubleClick={(event) => {
-                            event.stopPropagation();
-                            handlePageDoubleClick(pageNum);
-                          }}
-                          ref={(el) => {
-                            if (el) pageRefsMap.current[pageNum] = el;
-                          }}
-                        >
-                          <Page
-                              pageNumber={pageNum}
-                              width={pageWidth ? pageWidth * (isMobileDevice ? 1 : committedScale / MIN_ZOOM) : undefined}
-                              devicePixelRatio={pdfDevicePixelRatio}
-                              renderTextLayer={enableTextLayer}
-                              renderAnnotationLayer={false}
-                              loading=""
-                              onRenderError={(error) => {
-                                setPdfError(true);
-                              }}
-                              onRenderSuccess={pageNum === 1 ? handleFirstPageRender : undefined}
-                            />
-                        </div>
-                      );
-                    })}
-                    </div>
-                  </ZoomClarity>
-                </Document>
-              </div>
+              <SimpleScrollPdfPages
+                documentSource={documentSource}
+                isMobileDevice={isMobileDevice}
+                onDocumentLoad={handleDocumentLoad}
+                onPdfError={() => setPdfError(true)}
+                pdfError={pdfError}
+                numPages={numPages}
+                effectiveScale={effectiveScale}
+                defaultScale={DEFAULT_ZOOM}
+                visiblePages={visiblePages}
+                currentPage={currentPage}
+                shouldRenderTextLayer={shouldRenderTextLayer}
+                pageRefsMap={pageRefsMap}
+                onPageDoubleClick={handlePageDoubleClick}
+                pageWidth={pageWidth}
+                committedScale={committedScale}
+                minZoom={MIN_ZOOM}
+                pdfDevicePixelRatio={pdfDevicePixelRatio}
+                onFirstPageRender={handleFirstPageRender}
+              />
             )}
             {!hasPdfSource && (
               <div className="ssr-error">
@@ -1577,105 +1371,20 @@ const SimpleScrollReader = ({ src, title, author, onClose, onAudioClose, sampleT
           onClose={() => setStatisticsModalOpen(false)}
         />
 
-        {/* Bookmarks Page/Modal for Mobile */}
-        {bookmarksPageOpen && (
-          <div className="ssr-bookmarks-page-overlay">
-            <div className="ssr-bookmarks-page">
-              <div className="ssr-bookmarks-page-header">
-                <div className="ssr-bookmarks-page-header-content">
-                  <h2>⭐ My Bookmarks</h2>
-                  <span className="ssr-bookmarks-page-count">{getBookmarkedPages().length} marked page{getBookmarkedPages().length !== 1 ? 's' : ''}</span>
-                </div>
-                <button
-                  onClick={() => setBookmarksPageOpen(false)}
-                  className="ssr-bookmarks-page-close"
-                  title="Close bookmarks"
-                >
-                  <FiX size={20} />
-                </button>
-              </div>
-
-              <div className="ssr-bookmarks-page-content">
-                {getBookmarkedPages().length > 0 ? (
-                  <div className="ssr-bookmarks-page-list">
-                    {getBookmarkedPages().map((page, index) => (
-                      <div
-                        key={`bookmark-page-${page}`}
-                        className={`ssr-bookmarks-page-item ${currentPage === page ? 'active' : ''} ${notes.get(page) ? 'has-note' : ''}`}
-                        style={{ animationDelay: `${index * 0.05}s` }}
-                      >
-                        <div 
-                          className="ssr-bookmarks-page-item-left"
-                          onClick={() => {
-                            jumpToPage(page);
-                            setBookmarksPageOpen(false);
-                          }}
-                        >
-                          <div className="ssr-bookmarks-page-item-number-box">
-                            <span className="ssr-bookmarks-page-item-number">{page}</span>
-                            {notes.get(page) && (
-                              <span className="ssr-bookmarks-page-item-note-tick">✓</span>
-                            )}
-                          </div>
-                          <div className="ssr-bookmarks-page-item-details">
-                            <div className="ssr-bookmarks-page-item-title">Page {page}</div>
-                            {notes.get(page) && (
-                              <div className="ssr-bookmarks-page-item-note-preview">
-                                <span className="ssr-bookmarks-page-item-note-icon">📝</span>
-                                {notes.get(page).text ? notes.get(page).text.substring(0, 50) : notes.get(page).substring(0, 50)}
-                              </div>
-                            )}
-                          </div>
-                          {currentPage === page && <span className="ssr-bookmarks-page-item-reading">Reading</span>}
-                        </div>
-                        <div className="ssr-bookmarks-page-item-actions">
-                          <button
-                            className="ssr-bookmarks-page-action-btn ssr-bookmarks-page-summary-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openSummary(page);
-                            }}
-                            title="View summary"
-                          >
-                            📋
-                          </button>
-                          <button
-                            className="ssr-bookmarks-page-action-btn ssr-bookmarks-page-remove-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              toggleBookmark(page);
-                            }}
-                            title="Remove bookmark"
-                          >
-                            ✕
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="ssr-bookmarks-page-empty">
-                    <div className="ssr-bookmarks-page-empty-icon">⭐</div>
-                    <p>No bookmarks yet</p>
-                    <small>Mark pages while reading to keep track</small>
-                  </div>
-                )}
-              </div>
-
-              {getBookmarkedPages().length > 0 && (
-                <div className="ssr-bookmarks-page-footer">
-                  <button
-                    onClick={openDownloadModal}
-                    className="ssr-bookmarks-page-download-btn"
-                    title="Download bookmarked pages"
-                  >
-                    <FiDownload size={16} /> Download All ({getBookmarkedPages().length})
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
+        <SimpleScrollBookmarksPage
+          isOpen={bookmarksPageOpen}
+          bookmarkPages={getBookmarkedPages()}
+          currentPage={currentPage}
+          notes={notes}
+          onClose={() => setBookmarksPageOpen(false)}
+          onJumpToPage={(page) => {
+            jumpToPage(page);
+            setBookmarksPageOpen(false);
+          }}
+          onOpenSummary={openSummary}
+          onToggleBookmark={toggleBookmark}
+          onDownloadBookmarks={openDownloadModal}
+        />
       </div>
 
       {/* High-precision Text Selection Panel */}

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CURRENTLY_READING_EVENT, CURRENTLY_READING_LIMIT, getCurrentlyReadingIds } from '../../utils/currentlyReadingBooks';
+import { CURRENTLY_READING_EVENT, CURRENTLY_READING_LIMIT, getCurrentlyReadingBooks, getCurrentlyReadingIds } from '../../utils/currentlyReadingBooks';
 import { AnimatedBooksShelf } from './AnimatedBooksShelf';
 import './ReadingSection.css';
 
@@ -8,21 +8,19 @@ export const ReadingSection = ({ books = [], userId, activeSector = 'all', rende
   const [storedBooks, setStoredBooks] = useState([]);
 
   useEffect(() => {
-    setStoredBooks([]);
     if (!userId) {
+      setStoredBooks([]);
       setReadingIds([]);
       return undefined;
     }
 
+    setStoredBooks(getCurrentlyReadingBooks(userId));
     const refreshReadingIds = (event) => {
       if (event?.detail?.userId && String(event.detail.userId) !== String(userId)) return;
       setReadingIds(getCurrentlyReadingIds(userId));
       const eventBook = event?.detail?.book;
       if (eventBook?.id != null) {
-        setStoredBooks(previous => [
-          eventBook,
-          ...previous.filter(book => String(book.id) !== String(eventBook.id)),
-        ]);
+        setStoredBooks(getCurrentlyReadingBooks(userId));
       }
     };
 

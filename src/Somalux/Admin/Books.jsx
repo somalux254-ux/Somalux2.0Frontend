@@ -3,10 +3,11 @@ import { createPortal } from 'react-dom';
 import { FiCheck, FiChevronDown, FiChevronLeft, FiChevronRight, FiHeart, FiSearch } from 'react-icons/fi';
 import { fetchBooks, deleteBook, updateBook, getBookCoverUrl } from './api';
 import { createCategory, fetchCategories } from '../Category/categoryApi';
-import { syncGitHubBooks } from './githubFolderImportApi';
+import { syncGitHubBooks } from './GitHub/githubFolderImportApi';
 import { useAdminUI } from './AdminUIContext';
 import { supabase } from '../Books/supabaseClient';
 import '../Books/BookPanel.css';
+import './Books.css';
 
 const highlightSearchText = (text, searchText) => {
   const value = String(text || '');

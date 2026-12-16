@@ -13,7 +13,7 @@ import './admin.css';
 import { AdminUIProvider } from './AdminUIContext';
 import { supabase } from '../Books/supabaseClient';
 import { pushBackAction, popBackAction } from '../Services/backNavigation';
-import UploadHistoryPage from './UploadHistoryPage';
+import UploadHistoryPage from './Upload/UploadHistoryPage';
 import profilePlaceholder from '../../Assets/user-profile.svg';
 
 // NotificationBadge stays — now used for submissions and other alerts
@@ -28,19 +28,19 @@ const ContentManagement = React.lazy(() => import('./ContentManagement'));
 const Display = React.lazy(() => import('./Display/Display'));
 const Popular = React.lazy(() => import('./Popular/Popular'));
 const Recents = React.lazy(() => import('./Recents/Recents'));
-const SectorBookPicks = React.lazy(() => import('./SectorBookPicks/SectorBookPicks'));
-const BookCategories = React.lazy(() => import('../Category/Categories'));
-const Upload = React.lazy(() => import('./Upload'));
-const AutoUpload = React.lazy(() => import('./AutoUpload'));
+const Sectors = React.lazy(() => import('./Sectors/SectorsPage'));
+const BookCategories = React.lazy(() => import('./Category/Category'));
+const Upload = React.lazy(() => import('./Upload/Upload'));
+const AutoUpload = React.lazy(() => import('./Upload/AutoUpload'));
 const PastPapersAutoDownload = React.lazy(() => import('../Downloads/PastPapersAutoDownload'));
-const Submissions = React.lazy(() => import('./Submissions'));
-const Settings = React.lazy(() => import('./Settings'));
-const Users = React.lazy(() => import('./Users'));
-const Verify = React.lazy(() => import('./Verify'));
-const UserDetails = React.lazy(() => import('./UserDetails'));
-const UserSearchDetails = React.lazy(() => import('./UserSearchDetails'));
-const SendEmails = React.lazy(() => import('./SendEmails'));
-const GitHubFolderImport = React.lazy(() => import('./GitHubFolderImport'));
+const Submissions = React.lazy(() => import('./Submissions/Submissions'));
+const Settings = React.lazy(() => import('./Settings/Settings'));
+const Users = React.lazy(() => import('./Users/Users'));
+const Verify = React.lazy(() => import('./Verify/Verify'));
+const UserDetails = React.lazy(() => import('./Users/UserDetails'));
+const UserSearchDetails = React.lazy(() => import('./Users/UserSearchDetails'));
+const SendEmails = React.lazy(() => import('./Email/SendEmails'));
+const GitHubFolderImport = React.lazy(() => import('./GitHub/GitHubFolderImport'));
 
 function preloadAdminRoute(pathname) {
   if (pathname === '/books/admin' || pathname === '/books/admin/') return import('./Dashboard');
@@ -48,19 +48,19 @@ function preloadAdminRoute(pathname) {
   if (pathname.startsWith('/books/admin/display')) return import('./Display/Display');
   if (pathname.startsWith('/books/admin/popular')) return import('./Popular/Popular');
   if (pathname.startsWith('/books/admin/recent')) return import('./Recents/Recents');
-  if (pathname.startsWith('/books/admin/sector-picks')) return import('./SectorBookPicks/SectorBookPicks');
-  if (pathname.startsWith('/books/admin/categories')) return import('../Category/Categories');
-  if (pathname === '/books/admin/upload') return import('./Upload');
-  if (pathname.startsWith('/books/admin/auto-upload')) return import('./AutoUpload');
+  if (pathname.startsWith('/books/admin/sector-picks')) return import('./Sectors/SectorsPage');
+  if (pathname.startsWith('/books/admin/categories')) return import('./Category/Category');
+  if (pathname === '/books/admin/upload') return import('./Upload/Upload');
+  if (pathname.startsWith('/books/admin/auto-upload')) return import('./Upload/AutoUpload');
   if (pathname.startsWith('/books/admin/auto-download')) return import('../Downloads/PastPapersAutoDownload');
-  if (pathname.startsWith('/books/admin/submissions')) return import('./Submissions');
-  if (pathname.startsWith('/books/admin/send-emails')) return import('./SendEmails');
-  if (pathname.includes('/search')) return import('./UserSearchDetails');
-  if (/\/books\/admin\/users\/[^/]+/.test(pathname)) return import('./UserDetails');
-  if (pathname.startsWith('/books/admin/users')) return import('./Users');
-  if (pathname.startsWith('/books/admin/verify')) return import('./Verify');
-  if (pathname.startsWith('/books/admin/settings')) return import('./Settings');
-  if (pathname.startsWith('/books/admin/github-import')) return import('./GitHubFolderImport');
+  if (pathname.startsWith('/books/admin/submissions')) return import('./Submissions/Submissions');
+  if (pathname.startsWith('/books/admin/send-emails')) return import('./Email/SendEmails');
+  if (pathname.includes('/search')) return import('./Users/UserSearchDetails');
+  if (/\/books\/admin\/users\/[^/]+/.test(pathname)) return import('./Users/UserDetails');
+  if (pathname.startsWith('/books/admin/users')) return import('./Users/Users');
+  if (pathname.startsWith('/books/admin/verify')) return import('./Verify/Verify');
+  if (pathname.startsWith('/books/admin/settings')) return import('./Settings/Settings');
+  if (pathname.startsWith('/books/admin/github-import')) return import('./GitHub/GitHubFolderImport');
   return null;
 }
 
@@ -260,7 +260,7 @@ export const BooksAdmin = () => {
 
             {canAccessContentFeatures && (
               <NavLink to="/books/admin/sector-picks" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                <FiMonitor /> <span className="nav-label">Sector Picks</span>
+                <FiMonitor /> <span className="nav-label">Sectors</span>
               </NavLink>
             )}
 
@@ -480,7 +480,7 @@ export const BooksAdmin = () => {
                   <Route path="recent" element={<Recents userProfile={userProfile} />} />
                 )}
                 {canAccessContentFeatures && (
-                  <Route path="sector-picks" element={<SectorBookPicks userProfile={userProfile} />} />
+                  <Route path="sector-picks" element={<Sectors userProfile={userProfile} />} />
                 )}
                 {canAccessContentFeatures && (
                   <Route path="categories" element={<BookCategories userProfile={userProfile} />} />

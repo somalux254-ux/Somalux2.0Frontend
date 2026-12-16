@@ -1877,7 +1877,7 @@ export async function getBookCoverUrl(bookId) {
     const cachedBlob = await indexedDBCache.loadCover(bookId);
     if (cachedBlob) {
       const url = URL.createObjectURL(cachedBlob);
-      signedCoverUrlCache.set(bookId, { url, expiresAt: Date.now() + 24 * 60 * 60 * 1000 });
+      signedCoverUrlCache.set(bookId, { url, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000 });
       return url;
     }
 
@@ -1895,9 +1895,9 @@ export async function getBookCoverUrl(bookId) {
       throw new Error(result.error || 'Could not generate the book cover');
     }
     const blob = await response.blob();
-    await indexedDBCache.saveCover(bookId, blob);
     const url = URL.createObjectURL(blob);
-    signedCoverUrlCache.set(bookId, { url, expiresAt: Date.now() + 24 * 60 * 60 * 1000 });
+    signedCoverUrlCache.set(bookId, { url, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000 });
+    indexedDBCache.saveCover(bookId, blob, 8760);
     return url;
   })();
 
@@ -1909,23 +1909,31 @@ export async function getBookCoverUrl(bookId) {
   }
 }
 
-export async function getDirectBookCoverUrl(bookId, directUrl) {
+export async function getCachedDirectBookCoverUrl(bookId, directUrl) {
   if (!bookId || !directUrl) return directUrl || null;
 
   const cacheKey = `direct:${bookId}:${directUrl}`;
   const cached = directCoverUrlCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.url;
 
+  const cachedBlob = await indexedDBCache.loadCover(cacheKey);
+  if (!cachedBlob) return null;
+
+  const url = URL.createObjectURL(cachedBlob);
+  directCoverUrlCache.set(cacheKey, { url, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000 });
+  return url;
+}
+
+export async function getDirectBookCoverUrl(bookId, directUrl) {
+  if (!bookId || !directUrl) return directUrl || null;
+
+  const cacheKey = `direct:${bookId}:${directUrl}`;
   const inFlight = directCoverRequestsInFlight.get(cacheKey);
   if (inFlight) return inFlight;
 
   const request = (async () => {
-    const cachedBlob = await indexedDBCache.loadCover(cacheKey);
-    if (cachedBlob) {
-      const url = URL.createObjectURL(cachedBlob);
-      directCoverUrlCache.set(cacheKey, { url, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000 });
-      return url;
-    }
+    const cachedUrl = await getCachedDirectBookCoverUrl(bookId, directUrl);
+    if (cachedUrl) return cachedUrl;
 
     try {
       const response = await fetch(directUrl, { cache: 'force-cache' });
@@ -1934,7 +1942,7 @@ export async function getDirectBookCoverUrl(bookId, directUrl) {
       const blob = await response.blob();
       if (!blob.size) return directUrl;
 
-      await indexedDBCache.saveCover(cacheKey, blob, 168);
+      await indexedDBCache.saveCover(cacheKey, blob, 8760);
       const url = URL.createObjectURL(blob);
       directCoverUrlCache.set(cacheKey, { url, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000 });
       return url;

@@ -2,6 +2,20 @@ export const CURRENTLY_READING_EVENT = 'somalux:currently-reading-updated';
 export const CURRENTLY_READING_LIMIT = 5;
 
 const getStorageKey = (userId) => `somalux_currently_reading_v1_${userId}`;
+const getBooksStorageKey = (userId) => `${getStorageKey(userId)}_books`;
+
+export const getCurrentlyReadingBooks = (userId) => {
+  if (!userId || typeof window === 'undefined') return [];
+
+  try {
+    const storedBooks = JSON.parse(window.localStorage.getItem(getBooksStorageKey(userId)) || '[]');
+    return Array.isArray(storedBooks)
+      ? storedBooks.filter(book => book?.id != null).slice(0, CURRENTLY_READING_LIMIT)
+      : [];
+  } catch {
+    return [];
+  }
+};
 
 export const getCurrentlyReadingIds = (userId) => {
   if (!userId || typeof window === 'undefined') return [];
@@ -30,6 +44,9 @@ export const recordCurrentlyReading = (userId, book) => {
 
   try {
     window.localStorage.setItem(getStorageKey(userId), JSON.stringify(nextIds));
+    const nextBooks = [book, ...getCurrentlyReadingBooks(userId).filter(item => String(item.id) !== bookId)]
+      .slice(0, CURRENTLY_READING_LIMIT);
+    window.localStorage.setItem(getBooksStorageKey(userId), JSON.stringify(nextBooks));
     window.dispatchEvent(new CustomEvent(CURRENTLY_READING_EVENT, {
       detail: { userId: String(userId), book },
     }));

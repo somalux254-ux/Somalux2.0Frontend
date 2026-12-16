@@ -17,9 +17,16 @@ export const BookSectorPage = ({
   onLoadMore,
 }) => {
   const [sortBy, setSortBy] = useState('default');
+  const [activeLetter, setActiveLetter] = useState('All');
   const [visibleBookCount, setVisibleBookCount] = useState(20);
   const resultsRef = useRef(null);
   const sentinelRef = useRef(null);
+  const alphabetLetters = useMemo(() => ['All', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'], []);
+
+  const visibleCategories = useMemo(() => categories
+    .filter(category => activeLetter === 'All' || String(category.name || '').trim().charAt(0).toLocaleUpperCase() === activeLetter)
+    .slice()
+    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base', numeric: true })), [activeLetter, categories]);
 
   const sortedBooks = useMemo(() => {
     const result = [...selectedSectorBooks];
@@ -62,6 +69,19 @@ export const BookSectorPage = ({
         <FiChevronLeft size={20} strokeWidth={2.5} aria-hidden="true" />
       </button>
     </header>
+    <nav className="book-sector-alphabetBKP" aria-label="Filter book categories alphabetically">
+      {alphabetLetters.map(letter => (
+        <button
+          key={letter}
+          type="button"
+          className={activeLetter === letter ? 'activeBKP' : ''}
+          aria-pressed={activeLetter === letter}
+          onClick={() => setActiveLetter(letter)}
+        >
+          {letter}
+        </button>
+      ))}
+    </nav>
     <div className="book-sector-page-layoutBKP">
       <aside className="book-sector-sidebarBKP" aria-label="Book sectors">
         <nav>
@@ -82,7 +102,7 @@ export const BookSectorPage = ({
               <span className="book-loading-spinnerBKP book-loading-spinnerBKP--tab" role="status" aria-label="Loading books" />
             )}
           </button>
-          {categories.map(category => (
+          {visibleCategories.map(category => (
             <button
               type="button"
               key={category.id}

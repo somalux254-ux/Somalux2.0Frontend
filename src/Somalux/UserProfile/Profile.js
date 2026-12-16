@@ -7,7 +7,7 @@ import { userCache } from "../../utils/cacheManager";
 import { supabase } from "../Books/supabaseClient";
 import { AuthModals } from "../../auth/AuthModals";
 import { getCurrentUserProfile } from "../Admin/api";
-import VerificationBadge from '../Admin/VerificationBadge';
+import VerificationBadge from '../Admin/Verify/VerificationBadge';
 import { pushBackAction, popBackAction } from '../Services/backNavigation';
 import "./Profile.css";
 

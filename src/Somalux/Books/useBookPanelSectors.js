@@ -1,5 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabaseClient';
+import { BOOKS_PER_PAGE } from './useBookPanelCatalogue';
+
+const getCachedShelf = (key) => {
+  try {
+    const cached = JSON.parse(localStorage.getItem(key) || 'null');
+    if (Array.isArray(cached?.books)) {
+      return cached.books;
+    }
+  } catch {}
+  return [];
+};
+
+const saveShelfCache = (key, books) => {
+  try {
+    localStorage.setItem(key, JSON.stringify({ timestamp: Date.now(), books }));
+  } catch {}
+};
 
 export const useBookPanelSectors = ({
   books,
@@ -12,22 +29,21 @@ export const useBookPanelSectors = ({
   setPageLoading,
   currentPage,
   fetchAll,
-  requireAuth,
   onFullPageChange,
   setShowWishlist,
-  user,
 }) => {
   const [activeSector, setActiveSector] = useState('all');
   const [showSectorList, setShowSectorList] = useState(false);
   const [showAllSectorPage, setShowAllSectorPage] = useState(false);
   const [sectorBooks, setSectorBooks] = useState([]);
   const [sectorLoading, setSectorLoading] = useState(false);
-  const [popularBooks, setPopularBooks] = useState([]);
-  const [recentBooks, setRecentBooks] = useState([]);
+  const [popularBooks, setPopularBooks] = useState(() => getCachedShelf('book_popular_shelf_v1'));
+  const [recentBooks, setRecentBooks] = useState(() => getCachedShelf('book_recent_shelf_v1'));
   const [sectorBookPicks, setSectorBookPicks] = useState({});
   const [selectedSectorIds, setSelectedSectorIds] = useState(null);
   const [gridSortBy, setGridSortBy] = useState('default');
-  const [gridVisibleBookCount, setGridVisibleBookCount] = useState(8);
+  const [gridVisibleBookCount, setGridVisibleBookCount] = useState(BOOKS_PER_PAGE);
+  const [visibleSectorGroupCount, setVisibleSectorGroupCount] = useState(BOOKS_PER_PAGE);
   const gridListSentinelRef = useRef(null);
   const shelfScrollSentinelRef = useRef(null);
   const loadMoreBooksRef = useRef(null);
@@ -74,14 +90,17 @@ export const useBookPanelSectors = ({
       const orderById = new Map(selectedSectorIds.map((id, index) => [id, index]));
       return availableGroups
         .filter(group => orderById.has(String(group.id)))
-        .sort((first, second) => orderById.get(String(first.id)) - orderById.get(String(second.id)))
-        .slice(0, 10);
+        .sort((first, second) => orderById.get(String(first.id)) - orderById.get(String(second.id)));
     }
 
     return availableGroups
-      .sort((first, second) => first.name.localeCompare(second.name))
-      .slice(0, 10);
+      .sort((first, second) => first.name.localeCompare(second.name));
   }, [sectorBookPicks, sectorGroups, visibleSectorCategories, selectedSectorIds]);
+
+  const visibleSectorGroups = useMemo(
+    () => orderedSectorGroups.slice(0, visibleSectorGroupCount),
+    [orderedSectorGroups, visibleSectorGroupCount]
+  );
 
   useEffect(() => {
     if (!shelfView || (!showSectorList && !showAllSectorPage) || activeSector === 'all' || activeSector === 'popular') {
@@ -183,7 +202,9 @@ export const useBookPanelSectors = ({
       .limit(20)
       .then(({ data, error }) => {
         if (!active) return;
-        setPopularBooks(error ? [] : (data || []).map(mapRowToUi));
+        const mappedBooks = error ? [] : (data || []).map(mapRowToUi);
+        setPopularBooks(mappedBooks);
+        if (!error) saveShelfCache('book_popular_shelf_v1', mappedBooks);
       })
       .catch(() => {
         if (active) setPopularBooks([]);
@@ -203,7 +224,9 @@ export const useBookPanelSectors = ({
       .limit(10)
       .then(({ data, error }) => {
         if (!active) return;
-        setRecentBooks(error ? [] : (data || []).map(mapRowToUi));
+        const mappedBooks = error ? [] : (data || []).map(mapRowToUi);
+        setRecentBooks(mappedBooks);
+        if (!error) saveShelfCache('book_recent_shelf_v1', mappedBooks);
       })
       .catch(() => {
         if (active) setRecentBooks([]);
@@ -213,7 +236,7 @@ export const useBookPanelSectors = ({
   }, [mapRowToUi, categoryRefreshVersion]);
 
   const handleLoadMore = async () => {
-    if (!hasMore || pageLoading || !requireAuth('load more books')) return;
+    if (!hasMore || pageLoading) return;
     setPageLoading(true);
     try {
       await fetchAll(false, currentPage + 1);
@@ -248,7 +271,7 @@ export const useBookPanelSectors = ({
     setSectorBooks([]);
     setSectorLoading(normalizedSectorId !== 'all' && normalizedSectorId !== 'popular');
     setActiveSector(normalizedSectorId);
-    setGridVisibleBookCount(8);
+    setGridVisibleBookCount(BOOKS_PER_PAGE);
     setShowSectorList(openGrid);
     setShowAllSectorPage(false);
     onFullPageChange(false);
@@ -295,7 +318,7 @@ export const useBookPanelSectors = ({
     setActiveSector('all');
     setSectorBooks([]);
     setSectorLoading(false);
-    setGridVisibleBookCount(8);
+    setGridVisibleBookCount(BOOKS_PER_PAGE);
     setShowSectorList(false);
     setShowAllSectorPage(false);
     onFullPageChange(false);
@@ -313,37 +336,45 @@ export const useBookPanelSectors = ({
   }, [activeSector, popularBooks, books, sectorBooks, sectorGroups, sectorBookPicks]);
 
   useEffect(() => {
-    setGridVisibleBookCount(8);
+    setGridVisibleBookCount(BOOKS_PER_PAGE);
+    setVisibleSectorGroupCount(BOOKS_PER_PAGE);
   }, [activeSector, showSectorList]);
 
   useEffect(() => {
     const sentinel = gridListSentinelRef.current;
-    if (!showSectorList || !sentinel || !user || sectorLoading || pageLoading) return undefined;
+    if (!showSectorList || !sentinel || sectorLoading || pageLoading) return undefined;
 
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       if (gridVisibleBookCount < selectedSectorBooks.length) {
-        setGridVisibleBookCount(count => Math.min(count + 3, selectedSectorBooks.length));
+        setGridVisibleBookCount(count => Math.min(count + BOOKS_PER_PAGE, selectedSectorBooks.length));
       } else if ((activeSector === 'all' || activeSector === 'popular') && hasMore) {
         loadMoreBooksRef.current?.();
       }
-    }, { rootMargin: '240px 0px' });
+    }, { rootMargin: '0px 0px 120px' });
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [activeSector, gridVisibleBookCount, hasMore, pageLoading, sectorLoading, selectedSectorBooks.length, showSectorList, user]);
+  }, [activeSector, gridVisibleBookCount, hasMore, pageLoading, sectorLoading, selectedSectorBooks.length, showSectorList]);
 
   useEffect(() => {
     const sentinel = shelfScrollSentinelRef.current;
-    if (!shelfView || showSectorList || showAllSectorPage || !sentinel || !user || !hasMore || pageLoading) return undefined;
+    const hasUnshownSectorGroups = visibleSectorGroupCount < orderedSectorGroups.length;
+    if (!shelfView || showSectorList || showAllSectorPage || !sentinel
+      || (!hasMore && !hasUnshownSectorGroups) || pageLoading) return undefined;
 
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) loadMoreBooksRef.current?.();
-    }, { rootMargin: '240px 0px' });
+      if (!entry.isIntersecting) return;
+      if (visibleSectorGroupCount < orderedSectorGroups.length) {
+        setVisibleSectorGroupCount(count => Math.min(count + BOOKS_PER_PAGE, orderedSectorGroups.length));
+      } else if (hasMore) {
+        loadMoreBooksRef.current?.();
+      }
+    }, { rootMargin: '0px 0px 120px' });
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMore, pageLoading, shelfView, showAllSectorPage, showSectorList, user]);
+  }, [hasMore, orderedSectorGroups.length, pageLoading, shelfView, showAllSectorPage, showSectorList, visibleSectorGroupCount]);
 
   return {
     activeSector,
@@ -370,6 +401,7 @@ export const useBookPanelSectors = ({
     visibleSectorCategories,
     sectorGroups,
     orderedSectorGroups,
+    visibleSectorGroups,
     selectedSectorBooks,
     handleLoadMore,
     handleSectorTabClick,

@@ -3,11 +3,11 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { supabase } from './supabaseClient';
 import './BookPanel.css';
 import { useReaderAudio } from '../Services/ReaderAudioContext';
-import '../Admin/admin.css';
+import '../Admin/Admin.css';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { getBookSignedUrl } from '../Admin/api';
 import { fetchCategories } from '../Category/categoryApi';
-import { syncGitHubBooks } from '../Admin/githubFolderImportApi';
+import { syncGitHubBooks } from '../Admin/GitHub/githubFolderImportApi';
 import { popBackAction, pushBackAction } from '../Services/backNavigation';
 import { mergeBookCategories } from '../Category/defaultBookCategories';
 import { BookPanelControls } from './BookPanelControls';
@@ -355,6 +355,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
     shelfScrollSentinelRef,
     visibleSectorCategories,
     orderedSectorGroups,
+    visibleSectorGroups,
     selectedSectorBooks,
     handleLoadMore,
     handleSectorTabClick,
@@ -374,10 +375,8 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
     setPageLoading,
     currentPage,
     fetchAll,
-    requireAuth,
     onFullPageChange,
     setShowWishlist,
-    user,
   });
 
   const handleNativeBack = useCallback(() => {
@@ -597,7 +596,8 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
         setPopularBooks={setPopularBooks}
         handleOpenPopularSectorPage={handleOpenPopularSectorPage}
         recentBooks={recentBooks}
-        orderedSectorGroups={orderedSectorGroups}
+        orderedSectorGroups={visibleSectorGroups}
+        hasMoreSectorGroups={visibleSectorGroups.length < orderedSectorGroups.length}
         handleOpenSectorGrid={handleOpenSectorGrid}
         showSectorList={showSectorList}
         hasMore={hasMore}

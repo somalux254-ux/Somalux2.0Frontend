@@ -4,13 +4,13 @@ import { HashRouter as Router, Route, Routes, Navigate, useLocation, useNavigate
 import { FeatureFlagsProvider } from "./Somalux/Services/FeatureFlagsContext";
 import { BookManagement } from "./Somalux/Home/Home";
 import { ProfilePage } from "./Somalux/UserProfile/Profile";
-import { BooksAdmin } from "./Somalux/Admin/BooksAdmin";
+import { BooksAdmin } from "./Somalux/Admin/Admin";
 import SettingsPage from './Somalux/Settings/SettingsPage';
 import { NotificationProvider } from './Somalux/Services/NotificationContext';
 import { ReaderAudioProvider } from './Somalux/Services/ReaderAudioContext';
 import { supabase } from './Somalux/Books/supabaseClient';
 import { signOutCompletely } from './auth/sessionManager';
-import { EmailSender } from "./Somalux/Admin/EmailSender";
+import { EmailSender } from "./Somalux/Admin/Email/EmailSender";
 
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";

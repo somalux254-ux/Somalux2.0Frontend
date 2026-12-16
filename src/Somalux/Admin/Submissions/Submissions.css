@@ -1,0 +1,475 @@
+.submissions-page {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px;
+    overflow-x: auto;
+    border: 1px solid #2a3942;
+    border-radius: 6px;
+    background: #111b21;
+    color: #e9edef;
+}
+
+.submissions-page__title {
+    margin: 0 0 6px;
+    color: #e9edef;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.submissions-page__description {
+    margin-bottom: 8px;
+    color: #8696a0;
+    font-size: 12px;
+}
+
+.submissions-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+    padding: 8px;
+    border: 1px solid #2a3942;
+    border-radius: 6px;
+    background: #0b141a;
+}
+
+.submissions-type-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.submissions-type-button,
+.submissions-button {
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px 9px;
+    border: 1px solid #374151;
+    border-radius: 5px;
+    background: transparent;
+    color: #e9edef;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.submissions-type-button:hover,
+.submissions-button:hover {
+    border-color: #00a884;
+}
+
+.submissions-type-button.is-active {
+    border-color: #00a884;
+    background: #00a884;
+    color: #fff;
+}
+
+.submissions-type-count {
+    min-width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: 2px;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: rgba(0, 0, 0, 0.2);
+    color: inherit;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.submissions-filter {
+    width: 100%;
+    max-width: 200px;
+    min-height: 32px;
+    box-sizing: border-box;
+    padding: 6px 8px;
+    border: 1px solid #2a3942;
+    border-radius: 4px;
+    background: #0b1216;
+    color: #e9edef;
+    font: inherit;
+    font-size: 12px;
+}
+
+.submissions-filter:focus {
+    border-color: #00a884;
+    outline: 1px solid #00a884;
+}
+
+.submissions-error {
+    margin-bottom: 8px;
+    padding: 6px;
+    border: 1px solid rgba(234, 67, 53, 0.35);
+    border-radius: 4px;
+    background: rgba(234, 67, 53, 0.08);
+    color: #ffab91;
+    font-size: 12px;
+}
+
+.submissions-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.submissions-list-message {
+    padding: 12px;
+    color: #8696a0;
+    font-size: 12px;
+}
+
+.submissions-list-item {
+    padding: 8px;
+    border: 1px solid #1f2c33;
+    border-radius: 4px;
+    background: #0b141a;
+    cursor: pointer;
+}
+
+.submissions-list-item:hover {
+    border-color: #34504b;
+}
+
+.submissions-list-item__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.submissions-list-item__copy {
+    min-width: 0;
+}
+
+.submissions-list-item__title {
+    color: #e9edef;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.submissions-list-item__meta,
+.submissions-list-item__date {
+    color: #8696a0;
+    font-size: 11px;
+}
+
+.submissions-list-item__uploader {
+    margin-top: 4px;
+    color: #00a884;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.submissions-list-item__date {
+    margin-top: 3px;
+    font-size: 10px;
+}
+
+.submissions-list-item__actions {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 4px;
+}
+
+.submission-action {
+    min-height: 28px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 4px;
+    color: #fff;
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.submission-action--approve {
+    background: #00a884;
+}
+
+.submission-action--reject {
+    background: #ea4335;
+}
+
+.submission-action:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.submissions-list-item__reviewed {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: #8696a0;
+    font-size: 11px;
+}
+
+.submission-detail-overlay {
+    position: fixed;
+    z-index: 60;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.72);
+}
+
+.submission-detail-modal {
+    width: 96%;
+    max-width: 760px;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #2a3942;
+    border-radius: 8px;
+    background: #111b21;
+    color: #e9edef;
+}
+
+.submission-detail-header {
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid #1f2c33;
+}
+
+.submission-detail-title {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    font-size: 13px;
+}
+
+.submission-detail-close {
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: #aab7bd;
+    font-size: 22px;
+    cursor: pointer;
+}
+
+.submission-detail-close:hover {
+    background: #263238;
+    color: #fff;
+}
+
+.submission-detail-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
+    overflow-y: auto;
+}
+
+.submission-detail-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+    padding: 6px;
+    border-top: 1px solid #1f2c33;
+}
+
+.submission-action--read {
+    background: #3b82f6;
+}
+
+.submission-detail-reviewed {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: #8696a0;
+    font-size: 11px;
+}
+
+.submission-uploader-card {
+    padding: 6px;
+    border: 1px solid rgba(0, 168, 132, 0.3);
+    border-radius: 4px;
+    background: rgba(0, 168, 132, 0.1);
+}
+
+.submission-detail-label {
+    color: #8696a0;
+    font-size: 10px;
+}
+
+.submission-detail-label--accent {
+    margin-bottom: 2px;
+    color: #00a884;
+    font-weight: 600;
+}
+
+.submission-uploader-name {
+    color: #e9edef;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.submission-uploader-email {
+    color: #8696a0;
+    font-size: 10px;
+}
+
+.submission-cover-wrap {
+    align-self: center;
+}
+
+.submission-cover-wrap--book {
+    flex: 0 0 120px;
+}
+
+.submission-cover-wrap--university {
+    flex: 0 0 150px;
+}
+
+.submission-cover {
+    width: 100%;
+    border-radius: 4px;
+    object-fit: cover;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.submission-content-title {
+    margin: 0 0 4px;
+    color: #e9edef;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.submission-content-title--book {
+    margin-bottom: 2px;
+    font-size: 13px;
+}
+
+.submission-content-meta {
+    margin-bottom: 12px;
+    color: #8696a0;
+    font-size: 13px;
+}
+
+.submission-content-meta--book {
+    margin-bottom: 8px;
+    font-size: 11px;
+}
+
+.submission-description {
+    margin-bottom: 8px;
+    padding: 6px 0;
+    border-top: 1px solid #1f2c33;
+    border-bottom: 1px solid #1f2c33;
+    color: #cbd5f5;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.submission-description-label {
+    color: #e9edef;
+}
+
+.submission-details-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.submission-detail-field {
+    min-width: 0;
+    padding: 6px;
+    border: 1px solid #1f2c33;
+    border-radius: 4px;
+    background: #0b141a;
+}
+
+.submission-detail-value,
+.submission-detail-link {
+    color: #e9edef;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.submission-detail-value--breakable,
+.submission-detail-link {
+    overflow-wrap: anywhere;
+}
+
+.submission-detail-link {
+    color: #00a884;
+}
+
+.submission-info-card {
+    margin-top: 12px;
+    padding: 10px;
+    border: 1px solid #1f2c33;
+    border-radius: 6px;
+    background: #0b141a;
+}
+
+.submission-info-title {
+    margin-bottom: 4px;
+    color: #8696a0;
+    font-size: 11px;
+}
+
+.submission-info-content {
+    color: #e9edef;
+    font-size: 12px;
+}
+
+.submission-status {
+    font-weight: 600;
+}
+
+.submission-status--pending {
+    color: #fbbf24;
+}
+
+.submission-status--approved {
+    color: #00a884;
+}
+
+.submission-status--rejected {
+    color: #ea4335;
+}
+
+.submission-rejection-reason {
+    margin-top: 4px;
+    color: #ea4335;
+}
+
+@media (max-width: 700px) {
+    .submissions-list-item__header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .submissions-list-item__actions {
+        align-self: flex-end;
+    }
+
+    .submission-detail-modal {
+        width: 100%;
+        max-height: 94vh;
+    }
+}

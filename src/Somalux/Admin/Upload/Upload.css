@@ -1,0 +1,146 @@
+.upload-page {
+    position: relative;
+    overflow: visible;
+    background: #111b21;
+    border: 1px solid #2a3942;
+    border-radius: 6px;
+    padding: 8px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.admin-main:has(.upload-page),
+.admin-content:has(.upload-page) {
+    overflow: visible;
+}
+
+.upload-page-title {
+    position: sticky;
+    top: 34px;
+    z-index: 4;
+    padding: 4px 0;
+    background: #0b1216;
+}
+
+.upload-page-tabs {
+    position: sticky;
+    top: 66px;
+    z-index: 4;
+    padding-top: 4px;
+    background: #0b1216;
+}
+
+.upload-page .dropzone {
+    padding: 20px;
+    border: 2px dashed #374151;
+    border-radius: 8px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.3s ease, background 0.3s ease;
+}
+
+.upload-page .dropzone:hover {
+    border-color: #00a884;
+    background: rgba(0, 168, 132, 0.05);
+}
+
+.upload-page .dropzone.drag-over {
+    border-color: #00a884;
+    background: rgba(0, 168, 132, 0.1);
+}
+
+.upload-page .upload-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    border-bottom: 2px solid #374151;
+}
+
+.upload-page .upload-tab {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: -2px;
+    padding: 12px 24px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: #8696a0;
+    font-size: 16px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 0.3s ease, background 0.3s ease;
+}
+
+.upload-page .upload-tab:hover {
+    background: rgba(0, 168, 132, 0.05);
+    color: #e9edef;
+}
+
+.upload-page .upload-tab.active {
+    border-bottom-color: #00a884;
+    color: #00a884;
+}
+
+.upload-page .spin {
+    animation: upload-spin 1s linear infinite;
+}
+
+@keyframes upload-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+[data-theme="light"] .upload-page-title,
+[data-theme="light"] .upload-page-tabs {
+    background: #fff;
+}
+
+[data-theme="light"] .upload-page .dropzone {
+    background: #f4f7f8;
+    border-color: rgba(23, 32, 39, 0.28);
+    color: #000;
+}
+
+[data-theme="light"] .upload-page .dropzone:hover,
+[data-theme="light"] .upload-page .dropzone.drag-over {
+    background: rgba(0, 168, 132, 0.1);
+    border-color: #00a884;
+}
+
+[data-theme="light"] .upload-page .upload-tabs {
+    border-bottom-color: rgba(23, 32, 39, 0.18);
+}
+
+[data-theme="light"] .upload-page .upload-tab {
+    color: #34454f;
+}
+
+[data-theme="light"] .upload-page .upload-tab:hover {
+    background: rgba(0, 168, 132, 0.08);
+    color: #172027;
+}
+
+[data-theme="light"] .upload-page .upload-tab.active {
+    border-bottom-color: #00a884;
+    color: #007f65;
+}
+
+[data-theme="light"] .upload-page .label,
+[data-theme="light"] .upload-page label,
+[data-theme="light"] .upload-page .dropzone div {
+    color: #000;
+}
+
+[data-theme="light"] .upload-page .input,
+[data-theme="light"] .upload-page .select,
+[data-theme="light"] .upload-page textarea {
+    border-color: rgba(23, 32, 39, 0.24);
+    background: #fff;
+    color: #000;
+}
+
+[data-theme="light"] .upload-page .input::placeholder,
+[data-theme="light"] .upload-page textarea::placeholder {
+    color: #52616b;
+}
