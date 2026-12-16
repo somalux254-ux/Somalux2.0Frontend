@@ -267,7 +267,7 @@ function uploadAsset(uploadUrl, token, apkFile) {
 }
 
 function uploadAssetWithGh(apkFile) {
-  const stagingDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'somalux-release-'));
+  const stagingDirectory = fs.mkdtempSync(path.join(path.dirname(apkFile), '.somalux-release-'));
   const stagedApkPath = path.join(stagingDirectory, releaseAsset);
   try {
     fs.copyFileSync(apkFile, stagedApkPath);
