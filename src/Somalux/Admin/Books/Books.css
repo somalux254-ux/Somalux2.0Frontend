@@ -192,6 +192,43 @@
     overflow-y: auto;
 }
 
+.books-sector-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 20px 8px;
+}
+
+.books-sector-select-label {
+    flex: 0 0 auto;
+    color: #9eabb3;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.books-sector-select,
+.books-sector-search {
+    min-width: 0;
+    min-height: 36px;
+    box-sizing: border-box;
+}
+
+.books-sector-select {
+    flex: 0 1 240px;
+}
+
+.books-sector-search {
+    flex: 0 1 220px;
+}
+
+.books-sector-alphabet {
+    margin-bottom: 10px;
+}
+
+[data-theme="light"] .books-sector-select-label {
+    color: #667781;
+}
+
 .books-alphabet-row {
     display: flex;
     align-items: center;
@@ -275,6 +312,20 @@
         width: calc(100% - 16px);
         margin-left: 8px;
         margin-right: 8px;
+    }
+
+    .books-sector-controls {
+        flex-wrap: wrap;
+        margin-left: 8px;
+        margin-right: 8px;
+    }
+
+    .books-sector-select {
+        flex: 1 1 160px;
+    }
+
+    .books-sector-search {
+        flex: 1 1 140px;
     }
 
     .books-letter-button {

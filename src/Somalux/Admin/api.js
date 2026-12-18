@@ -14,19 +14,28 @@ async function getValidAccessToken() {
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError) throw sessionError;
 
-  const storedAccessToken = sessionData?.session?.access_token;
+  const session = sessionData?.session;
+  const storedAccessToken = session?.access_token;
 
   if (storedAccessToken) {
-    const { data: userData, error: userError } = await supabase.auth.getUser();
-    if (!userError && userData?.user) {
-      return storedAccessToken;
+    const expiresAt = (session.expires_at || 0) * 1000;
+    if (expiresAt > Date.now() + 60_000) {
+      const { data: userData, error: userError } = await supabase.auth.getUser(storedAccessToken);
+      if (!userError && userData?.user) return storedAccessToken;
     }
   }
 
   const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
-  if (refreshError) throw refreshError;
+  if (refreshError) {
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+    throw new Error('Your admin session expired or is invalid. Sign in again.');
+  }
 
-  return refreshData?.session?.access_token || null;
+  const refreshedToken = refreshData?.session?.access_token;
+  if (!refreshedToken) {
+    throw new Error('Your admin session expired or is invalid. Sign in again.');
+  }
+  return refreshedToken;
 }
 
 // Backend origin helper (mirrors patterns used elsewhere in the app)
@@ -247,7 +256,7 @@ export async function uploadFile(file) {
   }
 }
 
-export async function uploadCover(file) {
+export async function uploadCover(file, bookTitle, sectorName) {
   try {
     // Get a fresh access token before uploading
     const accessToken = await getValidAccessToken();
@@ -276,7 +285,9 @@ export async function uploadCover(file) {
       },
       body: JSON.stringify({
         fileBase64: base64,
-        fileName: file.name
+        fileName: file.name,
+        bookTitle,
+        sectorName
       })
     });
 
@@ -292,6 +303,88 @@ export async function uploadCover(file) {
   }
 }
 
+export async function fetchBookCoverFiles(sectorName = 'All sectors') {
+  const accessToken = await getValidAccessToken();
+  if (!accessToken) throw new Error('Not authenticated');
+
+  const query = sectorName && sectorName !== 'All sectors'
+    ? `?sectorName=${encodeURIComponent(sectorName)}`
+    : '';
+  const response = await fetch(`${getBackendOrigin()}/api/elib/admin/book-covers${query}`, {
+    headers: { Authorization: `Bearer ${accessToken}` }
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'Could not load book covers');
+  return result;
+}
+
+export async function manageBookCover({ sourcePath, coverTitle, sectorName, replacementFile }) {
+  const accessToken = await getValidAccessToken();
+  if (!accessToken) throw new Error('Not authenticated');
+
+  let fileBase64;
+  if (replacementFile) {
+    fileBase64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(replacementFile);
+    });
+  }
+
+  const response = await fetch(`${getBackendOrigin()}/api/elib/admin/book-covers`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({
+      sourcePath,
+      coverTitle,
+      sectorName,
+      ...(replacementFile ? { fileName: replacementFile.name, fileBase64 } : {}),
+    }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'Could not update book cover');
+  return result;
+}
+
+export async function migrateLegacyBookCovers() {
+  const accessToken = await getValidAccessToken();
+  if (!accessToken) throw new Error('Not authenticated');
+
+  const response = await fetch(`${getBackendOrigin()}/api/elib/admin/book-covers/migrate`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}` }
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'Could not migrate existing book covers');
+  return result;
+}
+
+async function requestBookCoverGeneration(endpoint, method = 'GET', body) {
+  const accessToken = await getValidAccessToken();
+  if (!accessToken) throw new Error('Not authenticated');
+
+  const response = await fetch(`${getBackendOrigin()}/api/elib/admin/book-covers/generate${endpoint}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'Could not manage book cover generation');
+  return result.job;
+}
+
+export const fetchBookCoverGenerationStatus = () => requestBookCoverGeneration('');
+export const startBookCoverGeneration = sectorName => requestBookCoverGeneration('', 'POST', { sectorName });
+export const cancelBookCoverGeneration = () => requestBookCoverGeneration('/cancel', 'POST');
+export const skipCurrentBookCoverGeneration = () => requestBookCoverGeneration('/skip-current', 'POST');
+
 export async function createBook({ metadata, pdfFile, coverFile }) {
   let file_url = null;
   let cover_image_url = null;
@@ -300,7 +393,8 @@ export async function createBook({ metadata, pdfFile, coverFile }) {
     file_url = uploaded.path;
   }
   if (coverFile) {
-    const uploaded = await uploadCover(coverFile);
+    const sectorName = await getCategoryName(metadata.category_id);
+    const uploaded = await uploadCover(coverFile, metadata.title, sectorName);
     cover_image_url = uploaded.publicUrl;
   }
   
@@ -337,7 +431,8 @@ export async function createBookSubmission({ metadata, pdfFile, coverFile }) {
     file_url = uploaded.path;
   }
   if (coverFile) {
-    const uploaded = await uploadCover(coverFile);
+    const sectorName = await getCategoryName(metadata.category_id);
+    const uploaded = await uploadCover(coverFile, metadata.title, sectorName);
     cover_url = uploaded.publicUrl;
   }
   
@@ -412,19 +507,47 @@ export async function updateBook(id, { updates, newPdfFile, newCoverFile, oldFil
   if (patch.year === '') patch.year = null;
   if (patch.pages === '') patch.pages = null;
   
+  let uploadedPdfPath = null;
+  let uploadedCoverPath = null;
   if (newPdfFile) {
     const uploaded = await uploadFile(newPdfFile);
     patch.file_url = uploaded.path;
-    if (oldFilePath) {
-      await deleteBookFile(oldFilePath).catch(() => {});
-    }
+    uploadedPdfPath = uploaded.path;
   }
   if (newCoverFile) {
-    const uploaded = await uploadCover(newCoverFile);
+    const { data: existing } = await supabase
+      .from('books')
+      .select('title, category_id')
+      .eq('id', id)
+      .maybeSingle();
+    const sectorName = await getCategoryName(patch.category_id ?? existing?.category_id);
+    const uploaded = await uploadCover(newCoverFile, patch.title || existing?.title, sectorName);
     patch.cover_image_url = uploaded.publicUrl;
+    uploadedCoverPath = uploaded.path;
   }
+
   const { data, error } = await supabase.from('books').update(patch).eq('id', id).select().maybeSingle();
-  if (error) throw error;
+  if (error) {
+    if (uploadedPdfPath) await deleteBookFile(uploadedPdfPath).catch(() => {});
+    if (uploadedCoverPath) await deleteBookFile(uploadedCoverPath).catch(() => {});
+    throw error;
+  }
+
+  if (newPdfFile && oldFilePath && oldFilePath !== uploadedPdfPath) {
+    await deleteBookFile(oldFilePath).catch(() => {});
+  }
+  if (newCoverFile) {
+    // The previous cover URL may be an external URL or a separate GitHub file.
+    // Clear all in-memory/direct cover caches so the new image is immediately visible.
+  }
+  const cachedCover = signedCoverUrlCache.get(id);
+  if (cachedCover?.url?.startsWith('blob:')) URL.revokeObjectURL(cachedCover.url);
+  signedCoverUrlCache.delete(id);
+  coverRequestsInFlight.delete(id);
+  directCoverUrlCache.delete(id);
+  directCoverRequestsInFlight.delete(id);
+  await indexedDBCache.removeCover(id);
+  if (newPdfFile) signedBookUrlCache.delete(id);
   return data;
 }
 
@@ -1874,17 +1997,18 @@ export async function fetchAllProfilesForVerify() {
 export async function getBookCoverUrl(bookId) {
   if (!bookId) throw new Error('Book id is required');
 
-  const cached = signedCoverUrlCache.get(bookId);
+  const coverCacheKey = `v3:${bookId}`;
+  const cached = signedCoverUrlCache.get(coverCacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.url;
 
-  const inFlight = coverRequestsInFlight.get(bookId);
+  const inFlight = coverRequestsInFlight.get(coverCacheKey);
   if (inFlight) return inFlight;
 
   const request = (async () => {
-    const cachedBlob = await indexedDBCache.loadCover(bookId);
+    const cachedBlob = await indexedDBCache.loadCover(coverCacheKey);
     if (cachedBlob) {
       const url = URL.createObjectURL(cachedBlob);
-      signedCoverUrlCache.set(bookId, { url, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000 });
+      signedCoverUrlCache.set(coverCacheKey, { url, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000 });
       return url;
     }
 
@@ -1893,8 +2017,8 @@ export async function getBookCoverUrl(bookId) {
       accessToken = await getValidAccessToken();
     } catch (_) {}
 
-    const response = await fetch(`${getBackendOrigin()}/api/elib/books/${encodeURIComponent(bookId)}/cover`, {
-      cache: 'force-cache',
+    const response = await fetch(`${getBackendOrigin()}/api/elib/books/${encodeURIComponent(bookId)}/cover?v=3`, {
+      cache: 'no-store',
       headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
     });
     if (!response.ok) {
@@ -1903,16 +2027,16 @@ export async function getBookCoverUrl(bookId) {
     }
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
-    signedCoverUrlCache.set(bookId, { url, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000 });
-    indexedDBCache.saveCover(bookId, blob, 8760);
+    signedCoverUrlCache.set(coverCacheKey, { url, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000 });
+    indexedDBCache.saveCover(coverCacheKey, blob, 8760);
     return url;
   })();
 
-  coverRequestsInFlight.set(bookId, request);
+  coverRequestsInFlight.set(coverCacheKey, request);
   try {
     return await request;
   } finally {
-    coverRequestsInFlight.delete(bookId);
+    coverRequestsInFlight.delete(coverCacheKey);
   }
 }
 
@@ -1964,4 +2088,31 @@ export async function getDirectBookCoverUrl(bookId, directUrl) {
   } finally {
     directCoverRequestsInFlight.delete(cacheKey);
   }
+}
+
+async function getCategoryName(categoryId) {
+  if (!categoryId) return 'Uncategorized';
+  const { data, error } = await supabase
+    .from('categories')
+    .select('name')
+    .eq('id', categoryId)
+    .maybeSingle();
+  if (error) return 'Uncategorized';
+  return data?.name || 'Uncategorized';
+}
+
+export async function deleteBookCover(filePath) {
+  const accessToken = await getValidAccessToken();
+  if (!accessToken) throw new Error('Not authenticated');
+  const response = await fetch(`${getBackendOrigin()}/api/elib/admin/book-covers/delete`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ filePath }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'Could not delete book cover');
+  return result;
 }

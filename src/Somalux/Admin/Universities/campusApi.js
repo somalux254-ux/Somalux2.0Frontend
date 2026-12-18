@@ -206,6 +206,12 @@ export async function createUniversitySubmission({ metadata, coverFile, coverFil
 export async function updateUniversity(id, { updates, newCoverFile, newCoverFiles = [] }) {
   const patch = { ...updates };
 
+  const { data: existing } = await supabase
+    .from('universities')
+    .select('cover_image_url')
+    .eq('id', id)
+    .maybeSingle();
+
   const files = newCoverFiles.length ? newCoverFiles : (newCoverFile ? [newCoverFile] : []);
   let uploadedCovers = [];
   if (files.length) {
@@ -220,9 +226,23 @@ export async function updateUniversity(id, { updates, newCoverFile, newCoverFile
     .select('*')
     .single();
   
-  if (error) throw error;
+  if (error) {
+    if (uploadedCovers.length) {
+      await supabase.storage
+        .from(UNIVERSITY_COVERS_BUCKET)
+        .remove(uploadedCovers.map((cover) => cover.path));
+    }
+    throw error;
+  }
 
   if (uploadedCovers.length) {
+    // Replacing cover files means replacing, not appending, the university gallery.
+    const { error: deleteImagesError } = await supabase
+      .from('university_images')
+      .delete()
+      .eq('university_id', id);
+    if (deleteImagesError) throw deleteImagesError;
+
     const { error: imagesError } = await supabase.from('university_images').insert(
       uploadedCovers.map((cover, index) => ({
         university_id: id,
@@ -232,6 +252,12 @@ export async function updateUniversity(id, { updates, newCoverFile, newCoverFile
       }))
     );
     if (imagesError) throw imagesError;
+
+    const oldCoverUrl = existing?.cover_image_url;
+    const oldPath = oldCoverUrl ? oldCoverUrl.split('/').pop().split('?')[0] : null;
+    if (oldPath && !uploadedCovers.some((cover) => cover.path === oldPath)) {
+      await supabase.storage.from(UNIVERSITY_COVERS_BUCKET).remove([oldPath]).catch(() => {});
+    }
   }
   try { clearUniversitiesCache(); } catch (e) {}
   return data;

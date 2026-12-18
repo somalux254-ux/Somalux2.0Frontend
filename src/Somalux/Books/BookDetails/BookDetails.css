@@ -94,6 +94,7 @@
 }
 
 .details-cover-wrapperBKP {
+  position: relative;
   width: min(84vw, 460px);
   height: min(58dvh, 580px);
   margin: 1.25rem auto 0;
@@ -130,6 +131,14 @@
   box-sizing: border-box;
   padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
   background: var(--bg-primary) !important;
+}
+
+.reader-open-errorBKP {
+  margin: 0 0 10px;
+  color: #dc2626;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  text-align: center;
 }
 
 .actions-primary-rowBKP {
@@ -183,11 +192,11 @@
 
 .mark-actionBKP {
   position: absolute;
-  top: 50%;
-  right: 0;
-  bottom: auto;
-  width: 32px;
-  height: 32px;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -195,15 +204,34 @@
   padding: 0;
   border: none;
   border-radius: 50%;
-  background: transparent;
-  color: #64748b;
+  background: rgba(15, 23, 42, 0.68);
+  color: #fff;
   cursor: pointer;
-  transform: translateY(-50%);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background 160ms ease, transform 160ms ease, border-color 160ms ease;
+}
+
+.mark-actionBKP:hover,
+.mark-actionBKP:focus-visible {
+  background: rgba(15, 23, 42, 0.84);
+  border-color: transparent;
+  transform: scale(1.05);
+}
+
+.mark-actionBKP:active {
+  transform: scale(0.96);
 }
 
 .mark-actionBKP svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
+}
+
+.mark-actionBKP.activeBKP {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: transparent;
 }
 
 .mark-actionBKP.activeBKP svg {

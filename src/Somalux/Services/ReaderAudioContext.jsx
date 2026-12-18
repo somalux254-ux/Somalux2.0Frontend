@@ -35,6 +35,7 @@ export const ReaderAudioProvider = ({ children }) => {
           cacheKey={`book:${readerBook.id}`}
           title={readerBook.title}
           author={readerBook.author}
+          coverUrl={readerBook.cover_image_url || readerBook.cover_url || readerBook.bookImage || null}
           sampleText={readerBook.sampleText || readerBook.description}
           isOpen={isReaderOpen}
           onClose={closeReaderView}

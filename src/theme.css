@@ -287,3 +287,20 @@ table {
   background-color: #151f25 !important;
   border: 0 !important;
 }
+
+/* Neutral cover loading state: no green placeholder artwork flashes before the real cover. */
+.is-loading-cover {
+  background: #151d26 !important;
+  animation: cover-loading-pulse 1.25s ease-in-out infinite;
+}
+
+@keyframes cover-loading-pulse {
+  0%, 100% { opacity: 0.72; filter: brightness(0.9); }
+  50% { opacity: 1; filter: brightness(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-loading-cover {
+    animation: none;
+  }
+}

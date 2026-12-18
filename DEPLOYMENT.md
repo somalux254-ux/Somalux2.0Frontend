@@ -14,11 +14,12 @@ Use separate repositories:
 - Frontend: `Somalux2.0Frontend`
 - Backend: `Somalux2.0Backend`
 - Books: create a public `SomaluxBooks` repository under `somalux254-ux` and initialize its `main` branch (for example, with a README).
+- Book covers: create a separate public `SomaluxBookCovers` repository under `somalux254-ux` and initialize its `main` branch.
 - Past papers: create a public `SomaluxPastPapers` repository under `PaltechSomalux` and initialize its `main` branch.
 
 Keep secrets out of GitHub. Do not commit `.env` files, `node_modules`, or build output.
 
-Book PDFs and cover images uploaded through the app are stored in the books repository. The repository must be public because readers use its public raw-file URLs. Book metadata, authentication, and app activity still use Supabase. Only upload files you have permission to distribute; individual files are limited to 50 MB.
+Book PDFs are stored in `SomaluxBooks`; extracted and manually uploaded book-cover images are stored in `SomaluxBookCovers`. Both repositories must be public because readers load their public raw-file URLs. Book metadata, authentication, and app activity still use Supabase. Book PDFs are limited to 50 MB and covers to 10 MB.
 
 ## 2. Deploy the Backend to Render
 
@@ -45,6 +46,10 @@ GITHUB_BOOKS_OWNER=somalux254-ux
 GITHUB_BOOKS_REPO=SomaluxBooks
 GITHUB_BOOKS_BRANCH=main
 GITHUB_BOOKS_TOKEN
+GITHUB_BOOK_COVERS_OWNER=somalux254-ux
+GITHUB_BOOK_COVERS_REPO=SomaluxBookCovers
+GITHUB_BOOK_COVERS_BRANCH=main
+GITHUB_BOOK_COVERS_TOKEN
 GITHUB_PAST_PAPERS_OWNER=PaltechSomalux
 GITHUB_PAST_PAPERS_REPO=SomaluxPastPapers
 GITHUB_PAST_PAPERS_BRANCH=main
@@ -63,6 +68,8 @@ ADMIN_EMAILS
 ```
 
 Create a fine-grained GitHub token restricted to the `SomaluxBooks` repository with **Contents: Read and write** permission. Set it as `GITHUB_BOOKS_TOKEN` in the backend's local environment and Render environment variables only. Never put this token in frontend configuration or commit it.
+
+Create a separate fine-grained token restricted to `SomaluxBookCovers` with **Contents: Read and write** permission. Set it as `GITHUB_BOOK_COVERS_TOKEN` in the backend environment only. The admin Content > Book Covers tab lists stored images and has a migration action for existing covers still in `SomaluxBooks`.
 
 Create a separate fine-grained token for the `SomaluxPastPapers` repository under `PaltechSomalux`, with **Contents: Read and write** permission. Set it as `GITHUB_PAST_PAPERS_TOKEN` in the backend environment only. Past-paper files use this repository; book uploads continue to use `SomaluxBooks`.
 

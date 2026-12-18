@@ -377,15 +377,12 @@ export async function updatePastPaper(id, { updates, newPdfFile, oldFilePath }) 
   // Convert empty strings to null for integer/numeric fields
   if (patch.year === '') patch.year = null;
   
+  let uploadedFilePath = null;
   if (newPdfFile) {
     const uploaded = await uploadPastPaperFile(newPdfFile);
     patch.file_path = uploaded.path;
     patch.file_url = uploaded.publicUrl;
-    
-    // Try to delete old file
-    if (oldFilePath) {
-      await deleteUploadedPastPaperFile(oldFilePath).catch(() => {});
-    }
+    uploadedFilePath = uploaded.path;
   }
   
   const { data, error } = await supabase
@@ -395,7 +392,14 @@ export async function updatePastPaper(id, { updates, newPdfFile, oldFilePath }) 
     .select('*')
     .single();
   
-  if (error) throw error;
+  if (error) {
+    if (uploadedFilePath) await deleteUploadedPastPaperFile(uploadedFilePath).catch(() => {});
+    throw error;
+  }
+  if (newPdfFile && oldFilePath && oldFilePath !== uploadedFilePath) {
+    await deleteUploadedPastPaperFile(oldFilePath).catch(() => {});
+  }
+  signedPastPaperUrlCache.delete(id);
   try { clearPastPapersCache(); } catch (e) {}
   return data;
 }

@@ -4,7 +4,7 @@ import {
   FiBarChart2, FiBookOpen, FiUpload, FiFolder,
   FiSettings, FiUsers, FiChevronLeft, FiChevronRight,
   FiRefreshCw, FiCheck, FiClock, FiDownload, FiHardDrive,
-  FiEye, FiTrendingUp, FiLayers, FiMail
+  FiEye, FiTrendingUp, FiLayers, FiMail, FiImage
 } from 'react-icons/fi';
 import { MdApps } from 'react-icons/md';
 
@@ -103,10 +103,22 @@ export const BooksAdmin = () => {
   useEffect(() => {
     const fetchSummary = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const { data: { session: currentSession }, error: sessionError } = await supabase.auth.getSession();
+        let accessToken = currentSession?.access_token;
+        if (!sessionError && accessToken) {
+          const { data: userData, error: userError } = await supabase.auth.getUser(accessToken);
+          if (userError || !userData?.user) {
+            const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
+            if (!refreshError) accessToken = refreshed?.session?.access_token;
+          }
+        }
+        if (!accessToken) {
+          const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
+          if (!refreshError) accessToken = refreshed?.session?.access_token;
+        }
         const res = await fetch(`${API_URL}/api/elib/submissions/summary`, {
           headers: {
-            ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
             ...(userProfile?.email ? { 'x-actor-email': userProfile.email } : {}),
             ...(userProfile?.id ? { 'x-actor-id': userProfile.id } : {}),
           },
@@ -138,11 +150,13 @@ export const BooksAdmin = () => {
 
   const ADMIN_EMAILS = ['campuslives254@gmail.com', 'paltechsomalux@gmail.com', 'somalux254@gmail.com', 'eliblearning@gmail.com'];
   const userEmail = userProfile?.email || authUserEmail;
-  const isAdmin = userProfile?.role === 'admin' || ADMIN_EMAILS.includes(userEmail);
-  const isEditor = userProfile?.role === 'editor' || ADMIN_EMAILS.includes(userEmail);
+  const isAdmin = ['admin', 'super_admin'].includes(userProfile?.role) || ADMIN_EMAILS.includes(userEmail);
+  const isEditor = userProfile?.role === 'editor' || isAdmin;
   const isSuperAdmin = ADMIN_EMAILS.includes(userEmail);
   const hasAdminAccess = isAdmin || isEditor;
   const canAccessContentFeatures = isEditor || isAdmin;
+  const isBookCoversPage = location.pathname === '/books/admin/content'
+    && new URLSearchParams(location.search).get('tab') === 'covers';
 
   // Build breadcrumb segments from current location
   const buildBreadcrumbs = () => {
@@ -205,9 +219,13 @@ export const BooksAdmin = () => {
     );
   }
 
-  // If not admin or editor, redirect to main page
+  // If not signed in or not an authorized admin/editor, reopen authentication
+  // rather than silently leaving the user on the admin route.
   if (!hasAdminAccess) {
-    navigate('/BookManagement');
+    navigate('/BookManagement', {
+      replace: true,
+      state: { reopenAuth: true, authAction: 'access the admin area' }
+    });
     return null;
   }
 
@@ -237,8 +255,12 @@ export const BooksAdmin = () => {
               <FiBookOpen /> <span className="nav-label">BOOKS</span>
             </div>
 
-            <NavLink to="/books/admin/content" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+            <NavLink to="/books/admin/content" className={({ isActive }) => `nav-item ${isActive && !isBookCoversPage ? 'active' : ''}`}>
               <MdApps /> <span className="nav-label">Content</span>
+            </NavLink>
+
+            <NavLink to="/books/admin/content?tab=covers" className={({ isActive }) => `nav-item ${isActive && isBookCoversPage ? 'active' : ''}`}>
+              <FiImage /> <span className="nav-label">Book Covers</span>
             </NavLink>
 
             {canAccessContentFeatures && (

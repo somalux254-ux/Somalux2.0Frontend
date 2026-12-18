@@ -60,6 +60,8 @@ const formatTimeSince = (dateValue) => {
   return `${years} year${years === 1 ? '' : 's'} ago`;
 };
 
+const SECTOR_LETTERS = ['All', '#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+
 const AdminBookCover = ({ row }) => {
   const [source, setSource] = useState(null);
 
@@ -173,6 +175,9 @@ const Books = ({ userProfile }) => {
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [categories, setCategories] = useState([]);
+  const [sectorFilter, setSectorFilter] = useState('');
+  const [sectorSearch, setSectorSearch] = useState('');
+  const [sectorLetter, setSectorLetter] = useState('All');
   const [sort, setSort] = useState({ col: 'created_at', dir: 'desc' });
   const [editingId, setEditingId] = useState(null);
   const [selectedIds, setSelectedIds] = useState(new Set());
@@ -200,6 +205,22 @@ const Books = ({ userProfile }) => {
   const isEditor = userProfile?.role === 'editor' || ADMIN_EMAILS.includes(userProfile?.email);
 
   const totalPages = useMemo(() => Math.max(1, Math.ceil(count / pageSize)), [count, pageSize]);
+  const visibleSectors = useMemo(() => {
+    const query = sectorSearch.trim().toLowerCase();
+    return [...categories]
+      .filter(category => {
+        const name = String(category.name || '').trim();
+        const matchesLetter = sectorLetter === 'All'
+          || (sectorLetter === '#' ? !/^[a-z]/i.test(name) : name.toUpperCase().startsWith(sectorLetter));
+        return matchesLetter && (!query || name.toLowerCase().includes(query));
+      })
+      .sort((first, second) => first.name.localeCompare(second.name, undefined, { sensitivity: 'base', numeric: true }));
+  }, [categories, sectorLetter, sectorSearch]);
+
+  const getCurrentFilterParams = () => ({
+    categoryId: sectorFilter && sectorFilter !== '__uncategorized__' ? sectorFilter : null,
+    uncategorized: sectorFilter === '__uncategorized__',
+  });
 
   const load = async () => {
     setLoading(true);
@@ -208,7 +229,8 @@ const Books = ({ userProfile }) => {
         page, 
         pageSize, 
         search,
-        sort
+        sort,
+        ...getCurrentFilterParams(),
       };
       const { data, count: total } = await fetchBooks(fetchParams);
       
@@ -225,7 +247,8 @@ const Books = ({ userProfile }) => {
         page: 1, 
         pageSize: 10000, 
         search, 
-        sort 
+        sort,
+        ...getCurrentFilterParams(),
       };
       const { data } = await fetchBooks(fetchParams);
       return new Set(data.map(item => item.id));
@@ -241,7 +264,7 @@ const Books = ({ userProfile }) => {
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, search, sort.col, sort.dir, userProfile]);
+  }, [page, search, sectorFilter, sort.col, sort.dir, userProfile]);
 
   useEffect(() => {
     fetchCategories().then(setCategories).catch(() => setCategories([]));
@@ -291,7 +314,7 @@ const Books = ({ userProfile }) => {
     };
     // Reload when the current page/filter changes so Realtime uses current values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, search, sort.col, sort.dir, userProfile]);
+  }, [page, search, sectorFilter, sort.col, sort.dir, userProfile]);
 
   useEffect(() => {
     if (!userProfile) return undefined;
@@ -468,7 +491,8 @@ const Books = ({ userProfile }) => {
           page: 1, 
           pageSize: 10000, 
           search,
-          sort 
+          sort,
+          ...getCurrentFilterParams(),
         });
         missingBooksMap = new Map(allSelectedBooks.map(p => [p.id, p]));
       }
@@ -503,7 +527,7 @@ const Books = ({ userProfile }) => {
 
       cancelMultiEdit();
       setLoading(true);
-      const { data, count: total } = await fetchBooks({ page, pageSize, search, sort });
+      const { data, count: total } = await fetchBooks({ page, pageSize, search, sort, ...getCurrentFilterParams() });
       setRows(data);
       setCount(total);
       setLoading(false);
@@ -594,7 +618,8 @@ const Books = ({ userProfile }) => {
           page: 1, 
           pageSize: 10000, 
           search, 
-          sort 
+          sort,
+          ...getCurrentFilterParams(),
         });
         
         missingIds.forEach(id => {
@@ -633,7 +658,7 @@ const Books = ({ userProfile }) => {
       setSelectedIds(new Set());
       setShowCheckboxes(false);
       setLoading(true);
-      const { data, count: total } = await fetchBooks({ page, pageSize, search, sort });
+      const { data, count: total } = await fetchBooks({ page, pageSize, search, sort, ...getCurrentFilterParams() });
       setRows(data);
       setCount(total);
       setLoading(false);
@@ -708,6 +733,49 @@ const Books = ({ userProfile }) => {
               />
             )}
           </div>
+        </div>
+
+        <div className="books-sector-controls" aria-label="Filter books by sector">
+          <label className="books-sector-select-label" htmlFor="books-sector-select">Sector</label>
+          <select
+            id="books-sector-select"
+            className="select books-sector-select"
+            value={sectorFilter}
+            onChange={(event) => {
+              setPage(1);
+              setSectorFilter(event.target.value);
+            }}
+          >
+            <option value="">All sectors</option>
+            <option value="__uncategorized__">Uncategorized</option>
+            {sectorFilter && sectorFilter !== '__uncategorized__' && !visibleSectors.some(category => String(category.id) === String(sectorFilter)) && categories
+              .filter(category => String(category.id) === String(sectorFilter))
+              .map(category => <option value={category.id} key={category.id}>{category.name}</option>)}
+            {visibleSectors.map(category => (
+              <option value={category.id} key={category.id}>{category.name}</option>
+            ))}
+          </select>
+          <input
+            type="search"
+            className="input books-sector-search"
+            value={sectorSearch}
+            onChange={(event) => setSectorSearch(event.target.value)}
+            placeholder="Find a sector..."
+            aria-label="Search sectors"
+          />
+        </div>
+        <div className="books-alphabet-row books-sector-alphabet" role="group" aria-label="Filter sectors by first letter">
+          {SECTOR_LETTERS.map(letter => (
+            <button
+              type="button"
+              className={`books-letter-button${sectorLetter === letter ? ' active' : ''}`}
+              aria-pressed={sectorLetter === letter}
+              key={letter}
+              onClick={() => setSectorLetter(letter)}
+            >
+              {letter}
+            </button>
+          ))}
         </div>
 
         <div className="actions" style={{ marginBottom: 10, marginLeft: '20px' }}>

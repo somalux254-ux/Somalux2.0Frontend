@@ -40,7 +40,7 @@ if (pdfjs.GlobalWorkerOptions.workerSrc) {
   }
 }
 
-const SimpleScrollReader = ({ src, title, author, onClose, onAudioClose, sampleText, cacheKey, isOpen = true, readerClassName = '' }) => {
+const SimpleScrollReader = ({ src, title, author, coverUrl, onClose, onAudioClose, sampleText, cacheKey, isOpen = true, readerClassName = '' }) => {
   const MIN_ZOOM = 0.25;
   const MAX_ZOOM = 1;
   const DEFAULT_ZOOM = MIN_ZOOM;
@@ -120,6 +120,7 @@ const SimpleScrollReader = ({ src, title, author, onClose, onAudioClose, sampleT
     return nativeTtsInitPromiseRef.current;
   }, [useNativeTextToSpeech]);
   const getZoomPercent = (value) => Math.max(0, Math.min(100, Math.round((Math.log(Math.max(MIN_ZOOM, value) / MIN_ZOOM) / Math.log(MAX_ZOOM / MIN_ZOOM)) * 100)));
+  const loadingStartedAtRef = useRef(Date.now());
   // Debug: Log the PDF source
   useEffect(() => {
     loadingStartedAtRef.current = Date.now();
@@ -137,8 +138,8 @@ const SimpleScrollReader = ({ src, title, author, onClose, onAudioClose, sampleT
   const zoomTimeoutRef = useRef(null);
   const zoomAnchorRef = useRef(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [firstPageRendered, setFirstPageRendered] = useState(false);
   const hasRenderedFirstPageRef = useRef(false);
-  const loadingStartedAtRef = useRef(Date.now());
   const [pdfError, setPdfError] = useState(!simpleReaderWorkerReady);
   const [showTOC, setShowTOC] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
@@ -213,7 +214,8 @@ const SimpleScrollReader = ({ src, title, author, onClose, onAudioClose, sampleT
   
   // Virtual scrolling: only render visible pages + buffer
   const [visiblePages, setVisiblePages] = useState(new Set());
-  const RENDER_BUFFER = 0; // Render only the page currently in the viewport.
+  const RENDER_BUFFER = 2;
+  const INITIAL_RENDER_PAGE_COUNT = 3;
   const [shouldRenderTextLayer, setShouldRenderTextLayer] = useState(false); // Delay text layer rendering
 
   // Check if PDF source is available
@@ -226,6 +228,7 @@ const SimpleScrollReader = ({ src, title, author, onClose, onAudioClose, sampleT
     setPdfError(false);
     setVisiblePages(new Set([1]));
     hasRenderedFirstPageRef.current = false;
+    setFirstPageRendered(false);
     setIsLoading(false);
 
     if (!src) return () => {
@@ -264,9 +267,10 @@ const SimpleScrollReader = ({ src, title, author, onClose, onAudioClose, sampleT
     pdfDocumentRef.current = pdfDocument;
     setNumPages(nextNumPages);
     setLoadingMessageIndex(1);
-    // Prioritize the first page; adjacent pages are added after it is visible.
-    const initialVisiblePages = new Set();
-    initialVisiblePages.add(1);
+    // Render the opening pages together so the reader does not open into blanks.
+    const initialVisiblePages = new Set(
+      Array.from({ length: Math.min(nextNumPages, INITIAL_RENDER_PAGE_COUNT) }, (_, index) => index + 1)
+    );
     setVisiblePages(initialVisiblePages);
   };
 
@@ -274,12 +278,11 @@ const SimpleScrollReader = ({ src, title, author, onClose, onAudioClose, sampleT
     if (hasRenderedFirstPageRef.current) return;
 
     hasRenderedFirstPageRef.current = true;
+    setFirstPageRendered(true);
     cachePdfAfterFirstPage(cacheKey, src);
     setLoadingMessageIndex(2);
     setIsLoading(false);
 
-    // Keep only page 1 rendered until the user reaches another page.
-    setVisiblePages(new Set([1]));
     setShouldRenderTextLayer(true);
   };
 
@@ -555,11 +558,9 @@ const SimpleScrollReader = ({ src, title, author, onClose, onAudioClose, sampleT
         
         const scrollTop = scrollAreaRef.current.scrollTop;
         const containerHeight = scrollAreaRef.current.clientHeight;
-        let currentPageFound = false;
         const newVisiblePages = new Set();
 
-        // Find current page and visible pages for virtual rendering
-        // Find exactly one page at the viewport center.
+        // Keep nearby pages rendered so scrolling never exposes a blank page.
         for (let page = 1; page <= numPages; page++) {
           const pageElement = pageRefsMap.current[page];
           if (!pageElement) continue;
@@ -570,7 +571,11 @@ const SimpleScrollReader = ({ src, title, author, onClose, onAudioClose, sampleT
 
           if (elementTop <= scrollTop + containerHeight / 2 && elementBottom >= scrollTop + containerHeight / 2) {
             setCurrentPage(previousPage => previousPage === page ? previousPage : page);
-            newVisiblePages.add(page);
+            const firstBufferedPage = Math.max(1, page - RENDER_BUFFER);
+            const lastBufferedPage = Math.min(numPages, page + RENDER_BUFFER);
+            for (let bufferedPage = firstBufferedPage; bufferedPage <= lastBufferedPage; bufferedPage += 1) {
+              newVisiblePages.add(bufferedPage);
+            }
             break;
           }
         }
@@ -1270,21 +1275,29 @@ const SimpleScrollReader = ({ src, title, author, onClose, onAudioClose, sampleT
               </div>
             )}
 
-            {!hasPdfSource && !isLoading ? (
-              <div className="ssr-error" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '600px', gap: '20px', textAlign: 'center', padding: '20px' }}>
-                <div style={{ fontSize: '48px' }}>📄</div>
-                <h2 style={{ margin: '0 0 10px 0', fontSize: '20px' }}>PDF File Not Available</h2>
-                <p style={{ margin: '0', color: '#9ca3af' }}>The PDF file could not be loaded. Please try another book or contact support.</p>
-                {sampleText && (
-                  <div style={{ marginTop: '20px', maxHeight: '400px', overflowY: 'auto', width: '100%', textAlign: 'left' }}>
-                    <p style={{ color: '#9ca3af', fontSize: '12px' }}>Preview from book description:</p>
-                    {sampleText.split('\n').slice(0, 100).map((line, idx) => (
-                      <p key={idx} style={{ margin: '4px 0', color: '#d1d5db', lineHeight: 1.4, fontSize: '13px' }}>{line}</p>
-                    ))}
-                  </div>
-                )}
+            {coverUrl && !firstPageRendered && (
+              <div className="ssr-cover-opening" role="status" aria-live="polite">
+                <img
+                  className="ssr-cover-opening__image"
+                  src={coverUrl}
+                  alt={title ? `${title} cover` : 'Book cover'}
+                />
+                <div className="ssr-cover-opening__title">{title || 'Opening book…'}</div>
               </div>
-            ) : null}
+            )}
+
+            {!coverUrl && hasPdfSource && !firstPageRendered && (
+              <div className="ssr-instant-preview" role="status" aria-live="polite">
+                <div className="ssr-instant-preview__bar" />
+                <div className="ssr-instant-preview__title">{title || 'Opening book…'}</div>
+                <div className="ssr-instant-preview__page">
+                  <div className="ssr-instant-preview__line ssr-instant-preview__line--short" />
+                  <div className="ssr-instant-preview__line" />
+                  <div className="ssr-instant-preview__line" />
+                  <div className="ssr-instant-preview__line ssr-instant-preview__line--medium" />
+                </div>
+              </div>
+            )}
 
             {hasPdfSource && documentSource && (
               <SimpleScrollPdfPages
@@ -1314,18 +1327,6 @@ const SimpleScrollReader = ({ src, title, author, onClose, onAudioClose, sampleT
               </div>
             )}
 
-            {hasPdfSource && (!documentSource || !numPages) && (
-              <div className="ssr-instant-preview" role="status" aria-live="polite">
-                <div className="ssr-instant-preview__bar" />
-                <div className="ssr-instant-preview__title">{title || 'Opening book…'}</div>
-                <div className="ssr-instant-preview__page">
-                  <div className="ssr-instant-preview__line ssr-instant-preview__line--short" />
-                  <div className="ssr-instant-preview__line" />
-                  <div className="ssr-instant-preview__line" />
-                  <div className="ssr-instant-preview__line ssr-instant-preview__line--medium" />
-                </div>
-              </div>
-            )}
           </div>
         </div>
 

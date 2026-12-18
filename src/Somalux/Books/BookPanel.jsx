@@ -47,6 +47,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
   const [showAuthModal, setShowAuthModal] = useState(() => Boolean(location.state?.reopenAuth));
   const [authAction, setAuthAction] = useState(() => location.state?.authAction || 'action');
   const [openingBookId, setOpeningBookId] = useState(null);
+  const [readerOpenError, setReaderOpenError] = useState('');
   const [categoryRefreshVersion, setCategoryRefreshVersion] = useState(0);
   const [categories, setCategories] = useState([]);
   const initialBooksLoadRef = useRef(false);
@@ -299,10 +300,11 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
   const viewBookDetails = async (book) => {
     if (!requireAuth('view')) return;
     setSelectedBook(book);
+    setReaderOpenError('');
     setWelcomeMessage(false);
 
     // Warm the signed URL while the details modal is open so Read is immediate.
-    getBookSignedUrl(book.id);
+    getBookSignedUrl(book.id).catch(() => {});
   };
 
   const toggleFilters = () => {
@@ -415,15 +417,25 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
   const handleReadClick = async () => {
     if (!requireAuth('read')) return;
 
-    setOpeningBookId(selectedBook?.id || null);
-    recordCurrentlyReading(user?.id, selectedBook);
+    const book = selectedBook;
+    if (!book?.id) {
+      setReaderOpenError('This book is missing its library record.');
+      return;
+    }
+
+    setOpeningBookId(book.id);
+    setReaderOpenError('');
+
     try {
-      const signedUrl = await getBookSignedUrl(selectedBook?.id);
-      const cachedUrl = await getPersistentPdfSource(`book:${selectedBook?.id}`, signedUrl);
-      const bookForReader = selectedBook ? { ...selectedBook, downloadUrl: cachedUrl } : null;
-      setSelectedBook(bookForReader);
-      openReader(bookForReader);
-    } catch  {
+      const signedUrl = await getBookSignedUrl(book.id);
+      const pdfSource = await getPersistentPdfSource(`book:${book.id}`, signedUrl);
+      if (!pdfSource) throw new Error('Book PDF URL is unavailable');
+
+      recordCurrentlyReading(user?.id, book);
+      openReader({ ...book, downloadUrl: pdfSource });
+    } catch (error) {
+      console.error('Failed to prepare book for reading:', error);
+      setReaderOpenError('Could not open this book. Check your connection and try again.');
     } finally {
       setOpeningBookId(null);
     }
@@ -628,6 +640,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
         toggleWishlist={toggleWishlist}
         handleReadClick={handleReadClick}
         openingBookId={openingBookId}
+        readerOpenError={readerOpenError}
         showAuthModal={showAuthModal}
         setShowAuthModal={setShowAuthModal}
         authAction={authAction}

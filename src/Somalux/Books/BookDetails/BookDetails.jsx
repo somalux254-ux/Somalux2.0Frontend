@@ -12,6 +12,7 @@ export const BookDetails = ({
   toggleWishlist,
   handleReadClick,
   openingBookId,
+  readerOpenError,
   showAuthModal,
   setShowAuthModal,
   authAction,
@@ -29,10 +30,14 @@ export const BookDetails = ({
           <div className="modal-bodyBKP">
             <div className="details-cover-wrapperBKP">
               <BookCoverImage book={selectedBook} className="book-coverBKP details-book-coverBKP" loading="lazy" decoding="async" />
+              <button onClick={() => toggleWishlist(selectedBook.id)} className={`mark-actionBKP ${wishlist.includes(selectedBook.id) ? 'activeBKP' : ''}`} title={wishlist.includes(selectedBook.id) ? 'Remove from wishlist' : 'Add to wishlist'} aria-label={wishlist.includes(selectedBook.id) ? 'Remove from wishlist' : 'Add to wishlist'}>
+                <FiBookmark size={20} strokeWidth={2.5} fill={wishlist.includes(selectedBook.id) ? '#22c55e' : 'none'} color="#22c55e" />
+              </button>
             </div>
             <p className="book-descBKP">{selectedBook.description}</p>
           </div>
           <div className="modal-actionsBKP">
+            {readerOpenError && <p className="reader-open-errorBKP" role="alert">{readerOpenError}</p>}
             <div className="actions-primary-rowBKP">
               <button className={`read-book-actionBKP${openingBookId === selectedBook.id ? ' is-openingBKP' : ''}`} onClick={handleReadClick} disabled={openingBookId === selectedBook.id} aria-busy={openingBookId === selectedBook.id} title="Read this book">
                 {openingBookId === selectedBook.id ? (
@@ -41,9 +46,6 @@ export const BookDetails = ({
                     <span>Opening</span>
                   </>
                 ) : 'Read'}
-              </button>
-              <button onClick={() => toggleWishlist(selectedBook.id)} className={`mark-actionBKP ${wishlist.includes(selectedBook.id) ? 'activeBKP' : ''}`} title={wishlist.includes(selectedBook.id) ? 'Remove from wishlist' : 'Add to wishlist'} aria-label={wishlist.includes(selectedBook.id) ? 'Remove from wishlist' : 'Add to wishlist'}>
-                <FiBookmark size={16} fill={wishlist.includes(selectedBook.id) ? '#6366f1' : 'none'} color={wishlist.includes(selectedBook.id) ? '#6366f1' : '#64748b'} />
               </button>
             </div>
           </div>

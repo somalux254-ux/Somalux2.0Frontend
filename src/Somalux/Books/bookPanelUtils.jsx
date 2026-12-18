@@ -86,8 +86,12 @@ export const highlightSearchText = (text, searchText) => {
   );
 };
 
-export const makeTitledCoverFallback = (title, author) => {
-  const safeTitle = String(title || 'SomaLux Book').replace(/[&<>"']/g, '');
-  const safeAuthor = String(author || 'SomaLux Library').replace(/[&<>"']/g, '');
-  return `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 840'%3E%3Crect width='600' height='840' fill='%231d5a45'/%3E%3Crect x='28' y='28' width='544' height='784' fill='none' stroke='%23ffffff' stroke-opacity='.22' stroke-width='3'/%3E%3Ctext x='300' y='350' text-anchor='middle' fill='%23e9fff7' font-family='Arial' font-size='46' font-weight='700'%3E${encodeURIComponent(safeTitle).slice(0, 120)}%3C/text%3E%3Ctext x='300' y='650' text-anchor='middle' fill='%23b9dacf' font-family='Arial' font-size='24'%3E${encodeURIComponent(safeAuthor).slice(0, 100)}%3C/text%3E%3C/svg%3E`;
+export const makeTitledCoverFallback = (_title, _author) => {
+  return makeBookCoverLoadingFallback();
+
+  // Legacy fallback content intentionally unreachable. All missing covers use one neutral placeholder.
 };
+
+export const makeBookCoverLoadingFallback = () => (
+  `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 840'%3E%3Cdefs%3E%3ClinearGradient id='skeleton' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop stop-color='%23202a35'/%3E%3Cstop offset='.5' stop-color='%23343f4b'/%3E%3Cstop offset='1' stop-color='%23202a35'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='600' height='840' rx='18' fill='%23151d26'/%3E%3Crect x='82' y='255' width='436' height='24' rx='12' fill='url(%23skeleton)'/%3E%3Crect x='132' y='305' width='336' height='18' rx='9' fill='%23ffffff' fill-opacity='.07'/%3E%3C/svg%3E`
+);

@@ -28,9 +28,23 @@ const Submissions = ({ userProfile }) => {
   }), [userProfile?.email, userProfile?.id, userProfile?.user_id]);
 
   const getAuthHeaders = useCallback(async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    return session?.access_token
-      ? { ...headers, Authorization: `Bearer ${session.access_token}` }
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    let accessToken = session?.access_token;
+
+    if (accessToken) {
+      const { data: userData, error: userError } = await supabase.auth.getUser(accessToken);
+      if (sessionError || userError || !userData?.user) {
+        const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
+        if (!refreshError) accessToken = refreshed?.session?.access_token;
+        else accessToken = null;
+      }
+    } else {
+      const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
+      if (!refreshError) accessToken = refreshed?.session?.access_token;
+    }
+
+    return accessToken
+      ? { ...headers, Authorization: `Bearer ${accessToken}` }
       : headers;
   }, [headers]);
 

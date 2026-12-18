@@ -1,0 +1,140 @@
+.apps-catalog {
+  --apps-paper: var(--bg-secondary, #eef3f0);
+  --apps-ink: var(--text-primary, #25332c);
+  --apps-muted: var(--text-secondary, #718078);
+  --apps-accent: #16834b;
+}
+
+.apps-catalog .settings-stp-app-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.apps-catalog .settings-stp-app-tile {
+  min-height: 64px;
+  gap: 12px;
+}
+
+.apps-catalog .settings-stp-app-icon {
+  display: block;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  background: var(--apps-paper);
+  object-fit: contain;
+}
+
+.apps-catalog .settings-stp-app-icon.settings-app-logo-branded {
+  background: #d8f2df;
+}
+
+.apps-catalog .settings-stp-app-details {
+  gap: 4px;
+}
+
+.apps-catalog .settings-stp-app-name {
+  overflow: hidden;
+  color: var(--apps-ink);
+  font-size: 12px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apps-catalog .settings-stp-app-description {
+  color: var(--apps-muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.apps-catalog .settings-app-action {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+
+.apps-catalog .settings-app-button {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  color: var(--apps-accent);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.apps-catalog .settings-app-button:focus-visible {
+  outline: 2px solid var(--apps-accent);
+  outline-offset: 2px;
+}
+
+.apps-catalog .settings-app-download-panel {
+  position: static;
+  display: grid;
+  width: 100%;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--apps-paper);
+  transform: none;
+}
+
+.apps-catalog .settings-app-download-prompt-header {
+  display: contents;
+}
+
+.apps-catalog .settings-app-download-prompt-icon {
+  width: 42px;
+  height: 42px;
+}
+
+.apps-catalog .settings-app-download-prompt-copy {
+  gap: 7px;
+}
+
+.apps-catalog .settings-app-download-prompt-copy strong {
+  overflow: hidden;
+  color: var(--apps-ink);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apps-catalog .settings-app-download-percent {
+  color: var(--apps-muted);
+  font-size: 10px;
+}
+
+.apps-catalog .settings-app-download-progress-track,
+.apps-catalog .settings-app-download-prompt-footer {
+  grid-column: 1 / -1;
+}
+
+.apps-catalog .settings-app-download-progress-track {
+  height: 4px;
+  background: rgba(128, 142, 154, 0.22);
+}
+
+.apps-catalog .settings-app-download-progress-track span {
+  background: var(--apps-accent);
+}
+
+.apps-catalog .settings-app-download-prompt-footer {
+  justify-content: flex-end;
+}
+
+.apps-catalog .settings-app-download-prompt-cancel {
+  min-height: 30px;
+  padding: 4px 8px;
+  color: var(--apps-muted);
+  font-size: 10px;
+  font-weight: 700;
+  text-decoration: none;
+}
