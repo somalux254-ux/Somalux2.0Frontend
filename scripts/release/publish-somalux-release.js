@@ -85,12 +85,20 @@ function checkGitHubAccess() {
     throw new Error('GitHub CLI is not authenticated. Run "gh auth login" and retry the release build.');
   }
 
-  const repo = runGh(['repo', 'view', repository, '--json', 'nameWithOwner', '--jq', '.nameWithOwner']);
+  const repo = runGh([
+    'repo', 'view', repository,
+    '--json', 'nameWithOwner,viewerPermission',
+    '--jq', '.nameWithOwner + "\\t" + .viewerPermission',
+  ]);
   if (repo.error || repo.status !== 0) {
     failCommand('GitHub repository access check', repo);
   }
-  if (repo.stdout.trim().toLowerCase() !== repository.toLowerCase()) {
-    throw new Error(`Expected GitHub repository ${repository}, received ${repo.stdout.trim() || 'no repository name'}.`);
+  const [repoName, viewerPermission] = repo.stdout.trim().split('\t');
+  if (!repoName || repoName.toLowerCase() !== repository.toLowerCase()) {
+    throw new Error(`Expected GitHub repository ${repository}, received ${repoName || 'no repository name'}.`);
+  }
+  if (!['ADMIN', 'WRITE'].includes(viewerPermission)) {
+    throw new Error(`The active GitHub account has ${viewerPermission || 'unknown'} access to ${repository}; publishing release assets requires WRITE access. Switch to an account with write access using "gh auth switch --hostname github.com --user <account>" and retry.`);
   }
 
   checkSomaluxRelease();

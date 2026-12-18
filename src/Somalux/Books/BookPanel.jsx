@@ -3,24 +3,25 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { supabase } from './supabaseClient';
 import './BookPanel.css';
 import { useReaderAudio } from '../Services/ReaderAudioContext';
-import '../Admin/Admin.css';
+import '../Admin/admin.css';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { getBookSignedUrl } from '../Admin/api';
 import { fetchCategories } from '../Category/categoryApi';
 import { syncGitHubBooks } from '../Admin/GitHub/githubFolderImportApi';
 import { popBackAction, pushBackAction } from '../Services/backNavigation';
 import { mergeBookCategories } from '../Category/defaultBookCategories';
-import { BookPanelControls } from './BookPanelControls';
-import { BookPanelSectorContent } from './BookPanelSectorContent';
-import { BookPanelWishlist } from './BookPanelWishlist';
-import { BookPanelBookCard } from './BookPanelBookCard';
-import { useBookPanelSectors } from './useBookPanelSectors';
+import { BookPanelControls } from './BookPanelControls/BookPanelControls';
+import { BookPanelSectorContent } from './BookPanelSectorContent/BookPanelSectorContent';
+import { BookPanelWishlist } from './BookPanelWishlist/BookPanelWishlist';
+import { BookPanelBookCard } from './BookCard/BookCard';
+import { useBookPanelSectors } from './Bookshelves/useBookPanelSectors';
 import { useBookPanelCatalogue } from './useBookPanelCatalogue';
 import { useBookPanelFiltering } from './useBookPanelFiltering';
 import { useBookPanelSession } from './useBookPanelSession';
-import { BookPanelStatusOverlays } from './BookPanelStatusOverlays';
-import { BookDetailsModal } from './BookDetailsModal';
+import { BookPanelStatusOverlays } from './BookPanelStatusOverlays/BookPanelStatusOverlays';
+import { BookDetails } from './BookDetails/BookDetails';
 import { recordCurrentlyReading } from '../../utils/currentlyReadingBooks';
+import { getPersistentPdfSource } from '../../utils/persistentPdfCache';
 
 export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchChange, onFullPageChange = () => {} }) => {
   const navigate = useNavigate();
@@ -418,7 +419,8 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
     recordCurrentlyReading(user?.id, selectedBook);
     try {
       const signedUrl = await getBookSignedUrl(selectedBook?.id);
-      const bookForReader = selectedBook ? { ...selectedBook, downloadUrl: signedUrl } : null;
+      const cachedUrl = await getPersistentPdfSource(`book:${selectedBook?.id}`, signedUrl);
+      const bookForReader = selectedBook ? { ...selectedBook, downloadUrl: cachedUrl } : null;
       setSelectedBook(bookForReader);
       openReader(bookForReader);
     } catch  {
@@ -531,6 +533,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
           .titleBKP{font-size:1.1rem}
           .controlsBKP{padding-left:0;padding-right:0}
         }
+        .containerBKP--full-page{padding-left:0!important;padding-right:0!important}
       `}</style>
 
       <BookPanelStatusOverlays
@@ -618,7 +621,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
         displayedBooks={displayedBooks}
       />
 
-      <BookDetailsModal
+      <BookDetails
         selectedBook={selectedBook}
         closeDetails={closeDetails}
         wishlist={wishlist}

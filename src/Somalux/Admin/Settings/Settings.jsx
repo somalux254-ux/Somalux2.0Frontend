@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { fetchStats, fetchViewDetails, fetchAllUsers } from '../api';
-import { useAdminUI } from '../AdminUIContext';
+import { useAdminUI } from '../Context/AdminUIContext';
 import './Settings.css';
 
 const Settings = ({ userProfile }) => {

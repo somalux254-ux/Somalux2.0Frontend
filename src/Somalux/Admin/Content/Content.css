@@ -1,0 +1,126 @@
+/* Content management styles */
+.content-page {
+    position: relative;
+    overflow: visible;
+}
+
+.content-page-header {
+    position: sticky;
+    top: 34px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    min-height: 58px;
+    margin: -8px -8px 8px;
+    padding: 10px 16px;
+    box-sizing: border-box;
+    border-bottom: none;
+    background: #0b1216;
+}
+
+.content-page-header h1 {
+    margin: 0;
+    color: #e9edef;
+    font-size: 20px;
+    line-height: 1.2;
+}
+
+.content-page-tabs {
+    width: min(680px, 68%);
+    margin: 0 0 0 auto;
+    padding: 0;
+    box-sizing: border-box;
+    border-bottom: none;
+    background: transparent;
+}
+
+.admin-main:has(.content-page),
+.admin-content:has(.content-page) {
+    overflow: visible;
+}
+
+.content-tabs {
+    display: flex;
+    justify-content: space-around;
+    gap: 8px;
+    margin: 0;
+}
+
+.content-tab {
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 18px;
+    border: 0;
+    outline: none;
+    background: transparent !important;
+    color: #8696a0;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.content-tab.active {
+    background: transparent !important;
+    color: #00a884;
+}
+
+.content-page-tabs .content-tab:hover,
+.content-page-tabs .content-tab:active,
+.content-page-tabs .content-tab:focus,
+.content-page-tabs .content-tab:focus-visible,
+.content-page-tabs .content-tab.active {
+    outline: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+[data-theme="light"] .content-page-header {
+    border-bottom: none;
+    border-bottom-color: transparent;
+    background: #fff;
+}
+
+[data-theme="light"] .content-page-header h1 {
+    color: #172027;
+}
+
+[data-theme="light"] .content-page-tabs {
+    background: transparent;
+}
+
+@media (max-width: 600px) {
+    .content-page-header {
+        gap: 8px;
+        min-height: 54px;
+        padding: 8px;
+    }
+
+    .content-page-header h1 {
+        flex: 0 0 auto;
+        font-size: 17px;
+    }
+
+    .content-page-tabs {
+        width: auto;
+        min-width: 0;
+        flex: 1 1 auto;
+        border: 0 !important;
+        box-shadow: none !important;
+    }
+
+    .content-tabs {
+        gap: 8px;
+    }
+
+    .content-page-tabs .content-tab {
+        min-width: 0;
+        flex: 1 1 0;
+        padding: 6px 3px;
+        font-size: 12px;
+    }
+}

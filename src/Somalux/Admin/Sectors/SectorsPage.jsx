@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FiArrowDown, FiArrowUp, FiCheck, FiChevronLeft, FiChevronRight, FiPlus, FiSearch, FiX } from 'react-icons/fi';
-import { AdminUIProvider, useAdminUI } from '../AdminUIContext';
+import { AdminUIProvider, useAdminUI } from '../Context/AdminUIContext';
 import { supabase } from '../../Books/supabaseClient';
 import { fetchCategories } from '../../Category/categoryApi';
 import { isSyntheticCategoryId } from '../../Category/defaultBookCategories';
@@ -15,7 +14,7 @@ import './BookLibrary.css';
 
 const PAGE_SIZE = 25;
 const MAX_PICKS_PER_SECTOR = 20;
-const MAX_SELECTED_SECTORS = 10;
+const MAX_SELECTED_SECTORS = 25;
 const BOOK_FIELDS = 'id, title, author, cover_image_url, created_at';
 
 const Sectors = () => {
@@ -306,7 +305,6 @@ const Sectors = () => {
   };
 
   const totalPages = Math.max(1, Math.ceil(totalBooks / PAGE_SIZE));
-  const selectedIds = new Set(selectedBooks.map(book => String(book.id)));
 
   const filteredCategories = useMemo(() => {
     const query = sectorSearch.trim().toLowerCase();

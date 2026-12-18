@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { FiArrowDown, FiArrowUp, FiCheck, FiChevronLeft, FiChevronRight, FiPlus, FiSearch, FiX } from 'react-icons/fi';
-import { useAdminUI } from '../AdminUIContext';
+import { useAdminUI } from '../Context/AdminUIContext';
 import { BookCoverImage } from '../../Books/BookCoverImage';
 import { supabase } from '../../Books/supabaseClient';
 import './Popular.css';
 
 const PAGE_SIZE = 20;
 const MAX_POPULAR_BOOKS = 20;
+const ALPHABET_LETTERS = ['All', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 const BOOK_FIELDS = 'id, title, author, cover_image_url, created_at, is_popular, popular_order';
 
 const formatTimeSince = (dateValue) => {
@@ -33,6 +34,7 @@ const Popular = () => {
   const [popularBooks, setPopularBooks] = useState([]);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [activeLetter, setActiveLetter] = useState('All');
   const [page, setPage] = useState(1);
   const [totalBooks, setTotalBooks] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -59,6 +61,7 @@ const Popular = () => {
       .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
 
     if (debouncedSearch) query = query.ilike('title', `%${debouncedSearch}%`);
+    if (activeLetter !== 'All') query = query.ilike('title', `${activeLetter}%`);
 
     query.then(({ data, count, error }) => {
       if (!active) return;
@@ -74,7 +77,7 @@ const Popular = () => {
     });
 
     return () => { active = false; };
-  }, [debouncedSearch, page]);
+  }, [activeLetter, debouncedSearch, page]);
 
   useEffect(() => {
     let active = true;
@@ -216,6 +219,22 @@ const Popular = () => {
       </section>
 
       <section className="popular-admin-page__library" aria-labelledby="popular-library-heading">
+        <nav className="admin-alphabet-row" aria-label="Filter popular books alphabetically">
+          {ALPHABET_LETTERS.map(letter => (
+            <button
+              key={letter}
+              type="button"
+              className={`admin-letter-button${activeLetter === letter ? ' active' : ''}`}
+              aria-pressed={activeLetter === letter}
+              onClick={() => {
+                setActiveLetter(letter);
+                setPage(1);
+              }}
+            >
+              {letter}
+            </button>
+          ))}
+        </nav>
         <div className="popular-admin-page__library-header">
           <h2 id="popular-library-heading">Library</h2>
           <label className="popular-admin-page__search">

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fetchProfiles, updateUserTier } from '../api';
-import { useAdminUI } from '../AdminUIContext';
+import { useAdminUI } from '../Context/AdminUIContext';
 import { FiCheck, FiAward, FiChevronDown, FiFilter, FiStar, FiSearch } from 'react-icons/fi';
 import VerificationBadge from './VerificationBadge';
 import profilePlaceholder from '../../../Assets/user-profile.svg';

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState } from 'react';
-import SimpleScrollReader from '../Reader/SimpleScrollReader';
+import SimpleScrollReader from '../Reader/SimpleScrollReader/SimpleScrollReader';
 
 const ReaderAudioContext = createContext(null);
 

@@ -3,7 +3,7 @@ import { createBookSubmission, createBook } from '../api';
 import { fetchCategories } from '../../Category/categoryApi';
 import { createPastPaper, createPastPaperSubmission, getUniversitiesForDropdown, getFacultiesByUniversity, getUnitNamesByUniversityAndFaculty, getYearsByUniversityFacultyAndUnitName, checkDuplicatePastPaper } from '../../PastPapers/pastPapersApi';
 import { FiUpload, FiFile, FiImage, FiBook, FiFileText } from 'react-icons/fi';
-import { useAdminUI } from '../AdminUIContext';
+import { useAdminUI } from '../Context/AdminUIContext';
 import * as pdfjsLib from 'pdfjs-dist';
 import './Upload.css';
 

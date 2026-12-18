@@ -142,7 +142,7 @@ export async function fetchAllUsers() {
   }
 }
 
-export async function fetchBooks({ page = 1, pageSize = 10, search = '', categoryId = null, uncategorized = false, sort = { col: 'created_at', dir: 'desc' }, uploadedBy = null }) {
+export async function fetchBooks({ page = 1, pageSize = 10, search = '', letter = 'All', categoryId = null, uncategorized = false, sort = { col: 'created_at', dir: 'desc' }, uploadedBy = null }) {
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
   
@@ -167,6 +167,9 @@ export async function fetchBooks({ page = 1, pageSize = 10, search = '', categor
     if (search) {
       query = query.ilike('title', `%${search}%`);
     }
+    if (letter && letter !== 'All') {
+      query = query.ilike('title', `${letter}%`);
+    }
     if (uploadedBy) {
       query = query.eq('uploaded_by', uploadedBy);
     }
@@ -174,6 +177,10 @@ export async function fetchBooks({ page = 1, pageSize = 10, search = '', categor
       query = query.is('category_id', null);
     } else if (categoryId) {
       query = query.eq('category_id', categoryId);
+    }
+    // Filter by first letter if not "All"
+    if (letter && letter !== 'All') {
+      query = query.ilike('title', `${letter}%`);
     }
     const { data, error, count } = await query;
     if (error) {

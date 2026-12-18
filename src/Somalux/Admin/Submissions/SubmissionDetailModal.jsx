@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { FiCheck, FiX, FiClock, FiBell, FiEye } from 'react-icons/fi';
-import SimpleScrollReader from '../../Reader/SimpleScrollReader';
+import SimpleScrollReader from '../../Reader/SimpleScrollReader/SimpleScrollReader';
 
 const SubmissionDetailModal = ({ submission, type, busy, onClose, onApprove, onReject }) => {
   const fmt = (d) => d ? new Date(d).toLocaleString() : '—';

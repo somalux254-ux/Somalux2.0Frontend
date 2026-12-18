@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchPastPapers, deletePastPaper, updatePastPaper, getFaculties, getUniversitiesForDropdown } from '../../PastPapers/pastPapersApi';
-import { useAdminUI } from '../AdminUIContext';
+import { useAdminUI } from '../Context/AdminUIContext';
 import './PastPapersManagement.css';
 
 // Format timestamp to local time with timezone handling

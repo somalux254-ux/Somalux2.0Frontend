@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FiEdit2, FiFolder, FiGithub, FiSearch, FiTrash2 } from 'react-icons/fi';
-import { useAdminUI } from '../AdminUIContext';
+import { useAdminUI } from '../Context/AdminUIContext';
 import { supabase } from '../../Books/supabaseClient';
 import { createCategory, deleteCategory, fetchCategories, readCachedCategories, updateCategory } from '../../Category/categoryApi';
 import { syncGitHubBooks } from '../GitHub/githubFolderImportApi';
@@ -37,8 +37,6 @@ const Categories = () => {
   const [page, setPage] = useState(1);
   const [activeLetter, setActiveLetter] = useState('All');
   const alphabetLetters = useMemo(() => ['All', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')], []);
-  const autoSyncStartedRef = useRef(false);
-
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     setLoadError('');

@@ -3,14 +3,15 @@ import { Routes, Route, NavLink, Navigate, useNavigate, useLocation, Link } from
 import { 
   FiBarChart2, FiBookOpen, FiUpload, FiFolder,
   FiSettings, FiUsers, FiChevronLeft, FiChevronRight,
-  FiRefreshCw, FiGrid, FiCheck, FiClock, FiDownload, FiHardDrive, FiMonitor
+  FiRefreshCw, FiCheck, FiClock, FiDownload, FiHardDrive,
+  FiEye, FiTrendingUp, FiLayers, FiMail
 } from 'react-icons/fi';
-import { BiSpeaker } from 'react-icons/bi';
+import { MdApps } from 'react-icons/md';
 
 import { getCurrentUserProfile } from './api';
 import { API_URL } from '../../config';
-import './Admin.css';
-import { AdminUIProvider } from './AdminUIContext';
+import './admin.css';
+import { AdminUIProvider } from './Context/AdminUIContext';
 import { supabase } from '../Books/supabaseClient';
 import { pushBackAction, popBackAction } from '../Services/backNavigation';
 import UploadHistoryPage from './Upload/UploadHistoryPage';
@@ -23,8 +24,8 @@ const NotificationBadge = ({ count }) => {
 };
 
 // Books-only admin pages
-const Dashboard = React.lazy(() => import('./Dashboard'));
-const ContentManagement = React.lazy(() => import('./ContentManagement'));
+const Overview = React.lazy(() => import('./Overview/Overview'));
+const Content = React.lazy(() => import('./Content/Content'));
 const Display = React.lazy(() => import('./Display/Display'));
 const Popular = React.lazy(() => import('./Popular/Popular'));
 const Recents = React.lazy(() => import('./Recents/Recents'));
@@ -43,8 +44,8 @@ const SendEmails = React.lazy(() => import('./Email/SendEmails'));
 const GitHubFolderImport = React.lazy(() => import('./GitHub/GitHubFolderImport'));
 
 function preloadAdminRoute(pathname) {
-  if (pathname === '/books/admin' || pathname === '/books/admin/') return import('./Dashboard');
-  if (pathname.startsWith('/books/admin/content')) return import('./ContentManagement');
+  if (pathname === '/books/admin' || pathname === '/books/admin/') return import('./Overview/Overview');
+  if (pathname.startsWith('/books/admin/content')) return import('./Content/Content');
   if (pathname.startsWith('/books/admin/display')) return import('./Display/Display');
   if (pathname.startsWith('/books/admin/popular')) return import('./Popular/Popular');
   if (pathname.startsWith('/books/admin/recent')) return import('./Recents/Recents');
@@ -237,30 +238,30 @@ export const BooksAdmin = () => {
             </div>
 
             <NavLink to="/books/admin/content" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-              <FiGrid /> <span className="nav-label">Content</span>
+              <MdApps /> <span className="nav-label">Content</span>
             </NavLink>
 
             {canAccessContentFeatures && (
               <NavLink to="/books/admin/display" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                <FiMonitor /> <span className="nav-label">Display</span>
+                <FiEye /> <span className="nav-label">Display</span>
               </NavLink>
             )}
 
             {canAccessContentFeatures && (
               <NavLink to="/books/admin/popular" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                <FiMonitor /> <span className="nav-label">Popular</span>
+                <FiTrendingUp /> <span className="nav-label">Popular</span>
               </NavLink>
             )}
 
             {canAccessContentFeatures && (
               <NavLink to="/books/admin/recent" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                <FiMonitor /> <span className="nav-label">Recent</span>
+                <FiClock /> <span className="nav-label">Recent</span>
               </NavLink>
             )}
 
             {canAccessContentFeatures && (
               <NavLink to="/books/admin/sector-picks" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                <FiMonitor /> <span className="nav-label">Sectors</span>
+                <FiLayers /> <span className="nav-label">Sectors</span>
               </NavLink>
             )}
 
@@ -304,7 +305,7 @@ export const BooksAdmin = () => {
                 </div>
 
                 <NavLink to="/books/admin/send-emails" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                  <BiSpeaker /> <span className="nav-label">Send Emails</span>
+                  <FiMail /> <span className="nav-label">Emails</span>
                 </NavLink>
 
 
@@ -346,12 +347,12 @@ export const BooksAdmin = () => {
           )}
 
           <NavLink to="/books/admin/content" className={({ isActive }) => `bottom-item ${isActive ? 'active' : ''}`}>
-            <FiGrid /> <span>Content</span>
+            <MdApps /> <span>Content</span>
           </NavLink>
 
           {canAccessContentFeatures && (
             <NavLink to="/books/admin/display" className={({ isActive }) => `bottom-item mobile-hidden-bottom-item ${isActive ? 'active' : ''}`}>
-              <FiMonitor /> <span>Display</span>
+              <FiEye /> <span>Display</span>
             </NavLink>
           )}
 
@@ -461,15 +462,15 @@ export const BooksAdmin = () => {
             <React.Suspense fallback={<div className="admin-loading">Loading...</div>}>
               <Routes>
 
-                {/* Dashboard */}
+                {/* Overview */}
                 {isAdmin ? (
-                  <Route index element={<Dashboard />} />
+                  <Route index element={<Overview />} />
                 ) : (
                   <Route index element={<Navigate to="content" replace />} />
                 )}
 
                 {/* Books Routes */}
-                <Route path="content" element={<ContentManagement userProfile={userProfile} />} />
+                <Route path="content" element={<Content userProfile={userProfile} />} />
                 {canAccessContentFeatures && (
                   <Route path="display" element={<Display userProfile={userProfile} />} />
                 )}

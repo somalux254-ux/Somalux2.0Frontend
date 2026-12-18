@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { FiCheck, FiChevronLeft, FiChevronRight, FiPlus, FiSearch, FiX } from 'react-icons/fi';
-import { useAdminUI } from '../AdminUIContext';
+import { useAdminUI } from '../Context/AdminUIContext';
 import { BookCoverImage } from '../../Books/BookCoverImage';
 import { supabase } from '../../Books/supabaseClient';
 import './Display.css';
 
 const PAGE_SIZE = 20;
 const MAX_FEATURED_BOOKS = 30;
+const ALPHABET_LETTERS = ['All', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 const BOOK_FIELDS = 'id, title, author, cover_image_url, created_at, is_carousel_featured';
 
 const formatTimeSince = (dateValue) => {
@@ -33,6 +34,7 @@ const Display = () => {
   const [featuredBooks, setFeaturedBooks] = useState([]);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [activeLetter, setActiveLetter] = useState('All');
   const [page, setPage] = useState(1);
   const [totalBooks, setTotalBooks] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -57,6 +59,7 @@ const Display = () => {
       .order('title', { ascending: true })
       .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
     if (debouncedSearch) query = query.ilike('title', `%${debouncedSearch}%`);
+    if (activeLetter !== 'All') query = query.ilike('title', `${activeLetter}%`);
 
     query.then(({ data, count, error }) => {
       if (!active) return;
@@ -71,7 +74,7 @@ const Display = () => {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [debouncedSearch, page]);
+  }, [activeLetter, debouncedSearch, page]);
 
   useEffect(() => {
     let active = true;
@@ -158,6 +161,22 @@ const Display = () => {
       </section>
 
       <section className="carousel-admin-page__library" aria-labelledby="carousel-library-heading">
+        <nav className="admin-alphabet-row" aria-label="Filter display books alphabetically">
+          {ALPHABET_LETTERS.map(letter => (
+            <button
+              key={letter}
+              type="button"
+              className={`admin-letter-button${activeLetter === letter ? ' active' : ''}`}
+              aria-pressed={activeLetter === letter}
+              onClick={() => {
+                setActiveLetter(letter);
+                setPage(1);
+              }}
+            >
+              {letter}
+            </button>
+          ))}
+        </nav>
         <div className="carousel-admin-page__library-header">
           <h2 id="carousel-library-heading">Library</h2>
           <label className="carousel-admin-page__search">

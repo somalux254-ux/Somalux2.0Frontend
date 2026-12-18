@@ -54,8 +54,7 @@ const SimpleScrollPdfPages = ({
             const pageNumber = index + 1;
             const isVisible = visiblePages.has(pageNumber);
             const isCurrentPage = pageNumber === currentPage;
-            const enableTextLayer = shouldRenderTextLayer
-              && (isCurrentPage || Math.abs(pageNumber - currentPage) === 1);
+            const enableTextLayer = shouldRenderTextLayer && isCurrentPage;
             const setPageRef = (element) => {
               if (element) pageRefsMap.current[pageNumber] = element;
             };

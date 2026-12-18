@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import { FiRefreshCw, FiBook, FiFileText, FiMapPin } from 'react-icons/fi';
-import { useAdminUI } from '../AdminUIContext';
+import { useAdminUI } from '../Context/AdminUIContext';
 import SubmissionsList from './SubmissionsList';
 import SubmissionDetailModal from './SubmissionDetailModal';
 import { API_URL } from '../../../config';

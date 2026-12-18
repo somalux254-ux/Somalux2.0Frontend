@@ -4,8 +4,8 @@ import { fetchUniversities, createUniversitySubmission, deleteUniversity, update
 import { autoFillUniversityData, searchUniversityNames } from './universityPrefillApi';
 import { getPastPaperCountByUniversity } from '../../PastPapers/pastPapersApi';
 import './Universities.css';
-import { useAdminUI } from '../AdminUIContext';
-import { formatNumber } from '../formatNumber';
+import { useAdminUI } from '../Context/AdminUIContext';
+import { formatNumber } from './formatNumber';
 
 const highlightSearchText = (text, searchText) => {
   const value = String(text || '');

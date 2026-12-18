@@ -11,7 +11,7 @@ import {
 } from './pastPapersApi';
 import { fetchUniversities } from '../Admin/Universities/campusApi';
 import { AuthModal } from '../../auth/AuthModal';
-import SimpleScrollReader from '../Reader/SimpleScrollReader';
+import SimpleScrollReader from '../Reader/SimpleScrollReader/SimpleScrollReader';
 import { pushBackAction, popBackAction } from '../Services/backNavigation';
 import './Pastpapers.css';
 

@@ -464,10 +464,9 @@ body.book-page-no-scrollbar::-webkit-scrollbar {
 }
 
 .book-management.all-sector-page-open {
-  --native-bottom-inset: max(24px, env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
-  height: calc(100dvh - var(--native-bottom-inset));
-  min-height: calc(100dvh - var(--native-bottom-inset));
+  height: 100dvh;
+  min-height: 100dvh;
   overflow: hidden;
 }
 
@@ -690,10 +689,9 @@ body.book-page-no-scrollbar::-webkit-scrollbar {
 }
 
 .book-management.all-sector-page-open {
-  --native-bottom-inset: max(24px, env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
-  height: calc(100dvh - var(--native-bottom-inset));
-  min-height: calc(100dvh - var(--native-bottom-inset));
+  height: 100dvh;
+  min-height: 100dvh;
   overflow: hidden;
 }
 
@@ -916,10 +914,9 @@ body.book-page-no-scrollbar::-webkit-scrollbar {
 }
 
 .book-management.all-sector-page-open {
-  --native-bottom-inset: max(24px, env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
-  height: calc(100dvh - var(--native-bottom-inset));
-  min-height: calc(100dvh - var(--native-bottom-inset));
+  height: 100dvh;
+  min-height: 100dvh;
   overflow: hidden;
 }
 
@@ -1472,6 +1469,23 @@ html:has(.book-management) body {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.book-management.all-sector-page-open .file-converter-content-convert[data-active-tab="books"] {
+  box-sizing: border-box;
+  height: 100dvh !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+.book-management.all-sector-page-open .containerBKP--full-page {
+  box-sizing: border-box;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
 }
 
 .book-management .tools-scroll-container-convert {

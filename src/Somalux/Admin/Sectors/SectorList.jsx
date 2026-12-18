@@ -94,7 +94,7 @@ export default function SectorList({
               <button
                 type="button"
                 className={`sector-picks__sector-select${isTopSector ? ' is-selected' : ''}`}
-                aria-label={`${isTopSector ? 'Remove' : 'Add'} ${category.name} ${isTopSector ? 'from' : 'to'} Top 10 sectors`}
+                aria-label={`${isTopSector ? 'Remove' : 'Add'} ${category.name} ${isTopSector ? 'from' : 'to'} Top 25 sectors`}
                 disabled={savingId !== null || (!isTopSector && selectedSectors.length >= maxSelectedSectors)}
                 onClick={() => toggleSector(category)}
               >
