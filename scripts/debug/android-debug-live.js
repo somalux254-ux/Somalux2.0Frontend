@@ -628,24 +628,28 @@ async function main() {
   writeOk(`Debug APK built: ${useColors ? `\u001b[4:1m${apkPath}\u001b[0m` : apkPath}`);
   console.log(`Debug APK size: ${formatFileSize(apkSize)} (${apkSize.toLocaleString()} bytes)`);
 
-  console.log(`\n${color(colors.cyan, 'Installing Debug Apk')}`);
-  const installOutput = await run(adb, ['-s', targetDevice, 'install', '-r', apkPath], {
-    label: 'APK installation',
-  });
-  console.log(installOutput.trim() || 'Success');
-  process.stdout.write('APK installed ');
-  console.log(color(colors.cyan, 'successfully'));
-  console.log();
+  try {
+    console.log(`\n${color(colors.cyan, 'Installing Debug Apk')}`);
+    const installOutput = await run(adb, ['-s', targetDevice, 'install', '-r', apkPath], {
+      label: 'APK installation',
+    });
+    console.log(installOutput.trim() || 'Success');
+    process.stdout.write('APK installed ');
+    console.log(color(colors.cyan, 'successfully'));
+    console.log();
 
-  await waitForLauncherActivity(adb, targetDevice);
-  console.log(color(colors.green, 'Restarting App In Live-Debug Mode'));
-  const launchOutput = await run(adb, [
-    '-s', targetDevice, 'shell', 'am', 'start', '-W', '-S', '-n', `${appId}/.MainActivity`,
-  ], { label: 'App launch' });
-  if (!/Status:\s*ok/i.test(launchOutput)) {
-    throw new Error('Debug APK was installed, but the Android app did not report a successful launch.');
+    await waitForLauncherActivity(adb, targetDevice);
+    console.log(color(colors.green, 'Restarting App In Live-Debug Mode'));
+    const launchOutput = await run(adb, [
+      '-s', targetDevice, 'shell', 'am', 'start', '-W', '-S', '-n', `${appId}/.MainActivity`,
+    ], { label: 'App launch' });
+    if (!/Status:\s*ok/i.test(launchOutput)) {
+      throw new Error('Debug APK was installed, but the Android app did not report a successful launch.');
+    }
+    writeOk(`App relaunched and connected to ${frontendUrl}`);
+  } catch (androidError) {
+    console.warn(`Android install/launch failed; keeping local web services running: ${androidError.message}`);
   }
-  writeOk(`App relaunched and connected to ${frontendUrl}`);
 
   writeStage('\nOpening Desktop Web App');
   openDesktopApp(frontendUrl);

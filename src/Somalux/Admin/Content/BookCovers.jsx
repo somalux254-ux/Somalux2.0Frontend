@@ -4,6 +4,7 @@ import { fetchCategories } from '../../Category/categoryApi';
 import { isSyntheticCategoryId } from '../../Category/defaultBookCategories';
 import { indexedDBCache } from '../../../utils/indexedDBCache';
 import { cancelBookCoverGeneration, deleteBookCover, fetchBookCoverFiles, fetchBookCoverGenerationStatus, manageBookCover, migrateLegacyBookCovers, skipCurrentBookCoverGeneration, startBookCoverGeneration } from '../api';
+import { useAdminUI } from '../Context/AdminUIContext';
 
 const getSector = file => {
   const parts = file.path.split('/');
@@ -63,6 +64,7 @@ const CachedCoverImage = ({ file, alt = '' }) => {
 };
 
 const BookCovers = () => {
+  const { confirm } = useAdminUI();
   const [files, setFiles] = useState([]);
   const [categories, setCategories] = useState([]);
   const [sectorCounts, setSectorCounts] = useState({});
@@ -167,7 +169,20 @@ const BookCovers = () => {
   const generationSectors = useMemo(() => [...new Set([
     ...categories.filter(category => !isSyntheticCategoryId(category.id)).map(category => category.name),
     'Uncategorized',
-  ])].sort((a, b) => coverTitleCollator.compare(a, b)), [categories]);
+  ])]
+    .filter(sector => {
+      const bookCount = bookCounts[sector] || 0;
+      const coverCount = sectorCounts[sector] || 0;
+      return !(bookCount > 0 && coverCount === bookCount);
+    })
+    .sort((a, b) => coverTitleCollator.compare(a, b)), [bookCounts, categories, sectorCounts]);
+
+  useEffect(() => {
+    if (generationSector && !generationSectors.includes(generationSector)) {
+      setGenerationSector('');
+    }
+  }, [generationSector, generationSectors]);
+
   const visibleSectors = useMemo(() => {
     const query = sectorSearch.trim().toLowerCase();
     return sectors.filter(sector => {
@@ -282,7 +297,13 @@ const BookCovers = () => {
 
   const handleGenerateCovers = async () => {
     if (!generationSector) return;
-    if (!window.confirm(`Generate and store missing book covers for ${generationSector} only?`)) return;
+    const confirmed = await confirm({
+      title: 'Generate book covers',
+      message: `Generate and store missing book covers for ${generationSector} only?`,
+      confirmLabel: 'Generate covers',
+      cancelLabel: 'Cancel',
+    });
+    if (!confirmed) return;
 
     setGenerationStarting(true);
     setNotice('');
@@ -371,7 +392,19 @@ const BookCovers = () => {
               <span>Sector</span>
               <select value={generationSector} onChange={event => setGenerationSector(event.target.value)} disabled={generationActive || generationStarting} aria-label="Sector to generate covers for">
                 <option value="">Choose sector…</option>
-                {generationSectors.map(sector => <option key={sector} value={sector}>{sector}</option>)}
+                {generationSectors.map(sector => {
+                  const coverCount = sectorCounts[sector] || 0;
+                  const bookCount = bookCounts[sector] || 0;
+                  const complete = bookCount > 0 && coverCount === bookCount;
+                  const incomplete = coverCount > 0 && !complete;
+                  const marker = complete ? '✓ ' : incomplete ? '● ' : '';
+                  const color = complete ? '#80e0bd' : incomplete ? '#f0cb78' : undefined;
+                  return (
+                    <option key={sector} value={sector} style={color ? { color } : undefined}>
+                      {marker}{sector} ({coverCount}/{bookCount})
+                    </option>
+                  );
+                })}
               </select>
             </label>
             <button type="button" className="book-covers__action book-covers__action--primary" onClick={handleGenerateCovers} disabled={loading || migrating || saving || generationStarting || generationActive || !generationSector}>
@@ -483,8 +516,8 @@ const BookCovers = () => {
               const coverCount = sectorCounts[sector] || 0;
               const bookCount = bookCounts[sector] || 0;
               const complete = bookCount > 0 && coverCount === bookCount;
-              const empty = coverCount === 0 && bookCount === 0;
-              const incomplete = !empty && !complete;
+              const empty = coverCount === 0;
+              const incomplete = coverCount > 0 && !complete;
               return (
                 <button
                   type="button"

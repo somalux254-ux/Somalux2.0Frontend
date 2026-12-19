@@ -1,7 +1,9 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 
-export const SystemBars = registerPlugin('SystemBars');
+const SYSTEM_BARS_PLUGIN_KEY = '__somaluxSystemBarsPlugin';
+export const SystemBars = window[SYSTEM_BARS_PLUGIN_KEY]
+  || (window[SYSTEM_BARS_PLUGIN_KEY] = registerPlugin('SystemBars'));
 
 const getSystemTheme = () => (
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)').matches
