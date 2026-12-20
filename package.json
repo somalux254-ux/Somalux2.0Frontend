@@ -37,8 +37,9 @@
   "scripts": {
     "cache:clear": "node scripts/clear-frontend-cache.js",
     "start": "node scripts/debug/android-debug-live.js",
-    "start:web": "cross-env HOST=0.0.0.0 PORT=3000 BROWSER=none react-scripts start",
-    "start:3000": "cross-env HOST=0.0.0.0 PORT=3000 BROWSER=none react-scripts start",
+    "start:dev": "node scripts/start-dev.js",
+    "start:web": "node scripts/start-dev.js",
+    "start:3000": "node scripts/start-dev.js",
     "start:5173": "VITE_PORT=5173 react-scripts start",
     "build": "react-scripts build",
     "build:android": "node scripts/build-android.js",

@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { preloadBookCoverUrls } from '../Admin/api';
 import { supabase } from './supabaseClient';
 import { booksCache } from '../../utils/cacheManager';
 import { perfOptimizer } from '../../utils/performanceOptimizer';
@@ -10,12 +11,24 @@ const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const PAGE_CACHE_SIZE_KEY = 'catalogue_page_size_v2';
 const PAGE_CACHE_VERSION = '10-exact-count';
 
+const getInitialCachedPage = () => {
+  try {
+    if (typeof window === 'undefined' || window.localStorage.getItem(PAGE_CACHE_SIZE_KEY) !== PAGE_CACHE_VERSION) return null;
+    const cached = JSON.parse(window.localStorage.getItem('books_page_v3_1') || 'null');
+    if (!Array.isArray(cached?.data) || cached.data.length === 0 || !cached.ts || Date.now() - cached.ts > CACHE_TTL_MS) return null;
+    return cached;
+  } catch {
+    return null;
+  }
+};
+
 export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShowNetworkModal }) => {
-  const [books, setBooks] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [initialCachedPage] = useState(getInitialCachedPage);
+  const [books, setBooks] = useState(() => initialCachedPage?.data || []);
+  const [loading, setLoading] = useState(() => !initialCachedPage);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageLoading, setPageLoading] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMore, setHasMore] = useState(() => initialCachedPage?.hasMore ?? true);
   const booksRef = useRef(books);
   booksRef.current = books;
   const currentPageRef = useRef(currentPage);
@@ -23,6 +36,7 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
   const booksFetchesRef = useRef(new Map());
   const fetchSearchRef = useRef(null);
   const pageCacheReadyRef = useRef(null);
+  const warmedCoverIdsRef = useRef(new Set());
 
   const clearSearchCaches = useCallback(() => {
     try {
@@ -149,7 +163,7 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
     const rating = row.rating !== null && row.rating !== undefined ? row.rating : 0;
     const filePath = row.file_url || '';
     const ext = filePath.split('.').pop()?.toLowerCase() || 'pdf';
-    const coverImage = row.cover_image_url || row.cover_url || null;
+    const coverImage = row.cover_image_url || null;
 
     return {
       id: row.id,
@@ -162,6 +176,7 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
       language: row.language || 'Unknown',
       isbn: row.isbn || '',
       bookImage: coverImage,
+      cover_image_url: row.cover_image_url || null,
       rating,
       downloads: row.downloads_count || 0,
       newRelease: isNew,
@@ -176,7 +191,7 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
   const fetchReadingBooksByIds = useCallback(async (ids) => {
     const { data, error } = await supabase
       .from('books')
-      .select('id, title, author, description, category_id, cover_image_url, cover_url, file_url, downloads_count, pages, rating, created_at, year, language, isbn, publisher')
+      .select('id, title, author, description, category_id, cover_image_url, file_url, downloads_count, pages, rating, created_at, year, language, isbn, publisher')
       .in('id', ids);
     if (error) return [];
     return (data || []).map(mapRowToUi);
@@ -302,18 +317,26 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
       } else {
         setBooks(previous => [...previous, ...mapped]);
       }
-
-      setHasMore(uniqueRows.length > to + 1);
+      setHasMore(rows.length === BOOKS_PER_PAGE);
       setCurrentPage(page);
-      setSearchCachedPage(term, page, mapped, uniqueRows.length > to + 1);
-    } catch {
-    } finally {
-      setPageLoading(false);
       setLoading(false);
+      setPageLoading(false);
+      setSearchCachedPage(term, page, mapped, rows.length === BOOKS_PER_PAGE);
+    } catch {
+      setNetworkRetryPage(page);
+      setShowNetworkModal(false);
     }
-  }, [categories, getSearchCachedPage, mapRowToUi, setSearchCachedPage]);
+  }, [categories, getSearchCachedPage, mapRowToUi, setNetworkRetryPage, setSearchCachedPage, setShowNetworkModal]);
 
-  fetchSearchRef.current = fetchSearch;
+  useEffect(() => {
+    const toWarm = books.filter(book => {
+      const id = String(book?.id || '');
+      if (!id || warmedCoverIdsRef.current.has(id)) return false;
+      warmedCoverIdsRef.current.add(id);
+      return true;
+    }).slice(0, 24);
+    if (toWarm.length) void preloadBookCoverUrls(toWarm);
+  }, [books]);
 
   return {
     books,
@@ -326,12 +349,12 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
     pageLoading,
     setPageLoading,
     hasMore,
+    fetchAll,
+    fetchSearch,
+    fetchSearchRef,
     clearSearchCaches,
     clearBookCaches,
     mapRowToUi,
     fetchReadingBooksByIds,
-    fetchAll,
-    fetchSearch,
-    fetchSearchRef,
   };
 };

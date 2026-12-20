@@ -9,7 +9,7 @@
  * 4. Broadcast cache updates to all tabs in real-time
  */
 
-const CACHE_VERSION = '2.0.0';
+const CACHE_VERSION = '2.1.0';
 const STATIC_CACHE = `static-cache-${CACHE_VERSION}`;
 const API_CACHE = `api-cache-${CACHE_VERSION}`;
 const FEATURES_CACHE = 'features-cache';
@@ -94,6 +94,12 @@ self.addEventListener('fetch', (event) => {
   // Other APIs - NETWORK FIRST with 5sec timeout
   if (API_PATTERNS.some((pattern) => url.pathname.includes(pattern))) {
     event.respondWith(networkFirstStrategy(request, API_CACHE, 5000));
+    return;
+  }
+
+  // GitHub-hosted book covers - AGGRESSIVE CACHE FIRST
+  if (url.hostname === 'raw.githubusercontent.com' && /\.(png|jpe?g|webp|gif)$/i.test(url.pathname)) {
+    event.respondWith(aggressiveCacheFirstStrategy(request, IMAGE_CACHE));
     return;
   }
 

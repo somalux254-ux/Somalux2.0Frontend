@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { getBookCoverUrl, getCachedDirectBookCoverUrl, getDirectBookCoverUrl } from '../Admin/api';
+import { getBookCoverUrl, getCachedDirectBookCoverUrl, getDirectBookCoverUrl, getBookThumbnailUrl } from '../Admin/api';
 import { makeTitledCoverFallback, makeBookCoverLoadingFallback } from './bookPanelUtils';
 
 const queuedCoverRequests = [];
-const MAX_ACTIVE_COVER_REQUESTS = 1;
+const MAX_ACTIVE_COVER_REQUESTS = 6;
 let activeCoverRequestCount = 0;
 let coverRequestSequence = 0;
 const coverQueueCollator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
@@ -60,8 +60,13 @@ export const BookCoverImage = ({
   orderedFetch = false,
   requestPriority = 0,
   style,
+  preferThumbnail = true,
 }) => {
-  const rawDirectCoverUrl = book?.bookImage || book?.cover_image_url || book?.cover_url || null;
+  const originalCoverUrl = book?.bookImage || book?.cover_image_url || null;
+  const thumbnailCoverUrl = preferThumbnail
+    ? getBookThumbnailUrl(originalCoverUrl)
+    : originalCoverUrl;
+  const rawDirectCoverUrl = thumbnailCoverUrl || originalCoverUrl;
   const directCoverUrl = (
     rawDirectCoverUrl
     && !(typeof rawDirectCoverUrl === 'string'
@@ -81,7 +86,7 @@ export const BookCoverImage = ({
     const fallback = makeTitledCoverFallback(book?.title, book?.author);
 
     setIsLoading(true);
-    setSource(makeBookCoverLoadingFallback());
+    setSource(directCoverUrl || makeBookCoverLoadingFallback());
     if (!book?.id) {
       setSource(directCoverUrl || fallback);
       setIsLoading(false);
@@ -105,14 +110,10 @@ export const BookCoverImage = ({
       getCachedDirectBookCoverUrl(book.id, directCoverUrl)
         .then(url => {
           if (!active) return;
-          setSource(url || directCoverUrl);
-          setIsLoading(false);
+          if (url) setSource(url);
         })
         .catch(() => {
-          if (active) {
-            setSource(directCoverUrl);
-            setIsLoading(false);
-          }
+          if (active) setSource(directCoverUrl);
         });
 
       return () => {
@@ -120,6 +121,9 @@ export const BookCoverImage = ({
         observer?.disconnect();
       };
     }
+
+    setSource(fallback);
+    setIsLoading(false);
 
     let cancelQueuedRequest = () => {};
     if (orderedFetch && imageRef.current && 'IntersectionObserver' in window) {
@@ -169,6 +173,8 @@ export const BookCoverImage = ({
       && book?.id && !signedFallbackTriedRef.current) {
       signedFallbackTriedRef.current = true;
       const fallback = makeTitledCoverFallback(book.title, book.author);
+      setSource(fallback);
+      setIsLoading(false);
       enqueueCoverRequest(book, url => {
         setSource(url || fallback);
         setIsLoading(false);

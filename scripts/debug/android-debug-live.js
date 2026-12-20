@@ -470,10 +470,14 @@ function getGradleTaskCount(gradlePath) {
 
 let frontendServer = null;
 let backendServer = null;
+let backendRestartTimer = null;
+let backendRestartAttempts = 0;
+let stoppingServers = false;
 
 function spawnServer(command, args, options = {}) {
-  const stdout = fs.createWriteStream(options.stdoutPath, { flags: 'w' });
-  const stderr = fs.createWriteStream(options.stderrPath, { flags: 'w' });
+  const logFlags = options.appendLogs ? 'a' : 'w';
+  const stdout = fs.createWriteStream(options.stdoutPath, { flags: logFlags });
+  const stderr = fs.createWriteStream(options.stderrPath, { flags: logFlags });
   const child = spawn(command, args, {
     cwd: options.cwd || projectRoot,
     env: options.env || process.env,
@@ -491,7 +495,46 @@ function spawnServer(command, args, options = {}) {
   return child;
 }
 
+function startBackendServer(appendLogs = false) {
+  const server = spawnServer(process.execPath, ['index.js'], {
+    label: 'SomaLux backend',
+    cwd: path.join(projectRoot, 'backend'),
+    stdoutPath: backendStdoutPath,
+    stderrPath: backendStderrPath,
+    appendLogs,
+  });
+  backendServer = server;
+  server.once('close', (code, signal) => {
+    if (stoppingServers || backendServer !== server || backendRestartTimer) return;
+
+    const delay = Math.min(30000, 1000 * (2 ** Math.min(backendRestartAttempts, 5)));
+    backendRestartAttempts += 1;
+    console.error(`SomaLux backend exited${signal ? ` from ${signal}` : ` with code ${code}`}; restarting in ${Math.round(delay / 1000)}s.`);
+    backendRestartTimer = setTimeout(async () => {
+      backendRestartTimer = null;
+      if (stoppingServers) return;
+
+      console.log('Restarting SomaLux backend...');
+      const restartedServer = startBackendServer(true);
+      if (await waitForBackend()) {
+        backendRestartAttempts = 0;
+        console.log(`SomaLux backend is healthy at http://127.0.0.1:${backendPort}.`);
+      } else if (!stoppingServers && !restartedServer.killed) {
+        const logs = [readLogTail(backendStdoutPath), readLogTail(backendStderrPath)].filter(Boolean).join('\n');
+        console.error(`SomaLux backend did not recover.${logs ? `\n${logs}` : ''}`);
+        restartedServer.kill('SIGTERM');
+      }
+    }, delay);
+  });
+  return server;
+}
+
 function stopServers() {
+  stoppingServers = true;
+  if (backendRestartTimer) {
+    clearTimeout(backendRestartTimer);
+    backendRestartTimer = null;
+  }
   for (const server of [frontendServer, backendServer]) {
     if (server && !server.killed) server.kill('SIGTERM');
   }
@@ -542,12 +585,7 @@ async function main() {
   process.env.REACT_APP_API_URL = `http://localhost:${backendPort}`;
 
   writeStartingStage('Backend');
-  backendServer = spawnServer(process.execPath, ['index.js'], {
-    label: 'SomaLux backend',
-    cwd: path.join(projectRoot, 'backend'),
-    stdoutPath: backendStdoutPath,
-    stderrPath: backendStderrPath,
-  });
+  startBackendServer();
   if (!(await waitForBackend())) {
     const logs = [readLogTail(backendStdoutPath), readLogTail(backendStderrPath)].filter(Boolean).join('\n');
     throw new Error(`SomaLux backend did not become healthy at http://127.0.0.1:${backendPort}${backendHealthPath}.${logs ? `\n${logs}` : ''}`);

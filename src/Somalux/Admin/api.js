@@ -48,9 +48,9 @@ export function getBackendOrigin() {
     window.Capacitor?.getPlatform?.() === 'ios'
   );
   if (isNativeCapacitor) return API_URL;
-  const { protocol, hostname } = window.location || {};
+  const { hostname } = window.location || {};
   if (hostname === 'localhost' || hostname === '127.0.0.1') {
-    return `${protocol}//${hostname}:5000`;
+    return API_URL;
   }
   return API_URL;
 }
@@ -297,7 +297,7 @@ export async function uploadCover(file, bookTitle, sectorName) {
     }
 
     const result = await response.json();
-    return { path: result.path, publicUrl: result.publicUrl };
+    return { path: result.path, publicUrl: result.publicUrl, thumbnailUrl: result.thumbnailUrl || null };
   } catch (err) {
     throw err;
   }
@@ -2027,7 +2027,7 @@ export async function getBookCoverUrl(bookId) {
     }
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
-    signedCoverUrlCache.set(coverCacheKey, { url, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000 });
+    signedCoverUrlCache.set(coverCacheKey, { url, expiresAt: Date.now() + 7 *  24 * 60 * 60 * 1000 });
     indexedDBCache.saveCover(coverCacheKey, blob, 8760);
     return url;
   })();
@@ -2115,4 +2115,25 @@ export async function deleteBookCover(filePath) {
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.error || 'Could not delete book cover');
   return result;
+}
+
+export function getBookThumbnailUrl(directUrl) {
+  if (typeof directUrl !== 'string' || !directUrl) return null;
+  return directUrl.replace(/\.(png|jpe?g|webp|gif)(?:$|[?#])/i, '.thumb.webp');
+}
+
+export async function preloadBookCoverUrls(books) {
+  if (!Array.isArray(books) || typeof window === 'undefined') return;
+  const unique = [];
+  const seen = new Set();
+  for (const book of books.slice(0, 24)) {
+    const originalUrl = book?.bookImage || book?.cover_image_url || book?.cover_url || null;
+    const thumbnailUrl = getBookThumbnailUrl(originalUrl);
+    if (!book?.id || !thumbnailUrl || seen.has(String(book.id))) continue;
+    seen.add(String(book.id));
+    unique.push({ bookId: book.id, thumbnailUrl });
+  }
+  await Promise.all(unique.map(({ bookId, thumbnailUrl }) =>
+    getDirectBookCoverUrl(bookId, thumbnailUrl).catch(() => null)
+  ));
 }

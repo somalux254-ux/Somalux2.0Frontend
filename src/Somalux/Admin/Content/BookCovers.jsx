@@ -12,7 +12,7 @@ const getSector = file => {
 };
 
 const getCoverTitle = file => file.displayName || file.path.split('/').pop().replace(/\.[^.]+$/, '');
-const ALPHABET_LETTERS = ['All', '#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+const ALPHABET_LETTERS = ['All', '#', ...'ZYXWVUTSRQPONMLKJIHGFEDCBA'];
 const PAGE_SIZE = 25;
 const coverTitleCollator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 const getCoverCacheKey = file => `admin-cover:${file.path}:${file.size}`;
@@ -165,7 +165,7 @@ const BookCovers = () => {
   const sectors = useMemo(() => [...new Set([
     ...categories.map(category => category.name),
     ...(sectorCounts.Uncategorized ? ['Uncategorized'] : []),
-  ])].sort((a, b) => coverTitleCollator.compare(a, b)), [categories, sectorCounts]);
+  ])].sort((a, b) => coverTitleCollator.compare(b, a)), [categories, sectorCounts]);
   const generationSectors = useMemo(() => [...new Set([
     ...categories.filter(category => !isSyntheticCategoryId(category.id)).map(category => category.name),
     'Uncategorized',
@@ -175,7 +175,7 @@ const BookCovers = () => {
       const coverCount = sectorCounts[sector] || 0;
       return !(bookCount > 0 && coverCount === bookCount);
     })
-    .sort((a, b) => coverTitleCollator.compare(a, b)), [bookCounts, categories, sectorCounts]);
+    .sort((a, b) => coverTitleCollator.compare(b, a)), [bookCounts, categories, sectorCounts]);
 
   useEffect(() => {
     if (generationSector && !generationSectors.includes(generationSector)) {
@@ -276,14 +276,14 @@ const BookCovers = () => {
   };
 
   const handleMigration = async () => {
-    if (!window.confirm('Move existing covers into their sector folders and name each file after its book?')) return;
+    if (!window.confirm('Organize existing covers and create lightweight thumbnails for the library?')) return;
 
     setMigrating(true);
     setNotice('');
     setError('');
     try {
       const result = await migrateLegacyBookCovers();
-      setNotice(`Organized ${result.migrated} covers; removed ${result.removed || 0} unlinked legacy files; ${result.skipped} already had the right path.`);
+      setNotice(`Organized ${result.migrated} covers and generated ${result.thumbnailsGenerated || 0} thumbnails; removed ${result.removed || 0} unlinked files; ${result.skipped} already had the right path.`);
       if (result.failures?.length) {
         setError(`${result.failures.length} covers could not be moved: ${result.failures.map(item => `${item.title}: ${item.error}`).join('; ')}`);
       }

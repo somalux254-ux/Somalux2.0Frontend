@@ -1,3 +1,6 @@
+export const DEFAULT_BOOK_CATEGORIES = [];
+/* Legacy hardcoded categories are retained only as historical text below and are never exported or used.
+
 export const DEFAULT_BOOK_CATEGORIES = [
   '50-eBooks',
   'Aerospace',
@@ -333,18 +336,11 @@ export const DEFAULT_BOOK_CATEGORIES = [
   'Synthetic_Chemistry',
   'XML',
   'Zoology',
-];
+*/
 
 export const normalizeCategoryName = (value = '') => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
 
-export const UNIQUE_DEFAULT_BOOK_CATEGORIES = Array.from(
-  new Map(
-    DEFAULT_BOOK_CATEGORIES.map((name) => {
-      const normalized = String(name || '').replace(/\s+/g, ' ').trim();
-      return [normalizeCategoryName(normalized), normalized];
-    })
-  ).values()
-);
+export const UNIQUE_DEFAULT_BOOK_CATEGORIES = [];
 
 export const isSyntheticCategoryId = (id) => typeof id === 'string' && id.startsWith('default-');
 
@@ -358,59 +354,21 @@ export const mergeBookCategories = (items = []) => {
     normalized.set(normalizeCategoryName(name), item);
   }
 
-  if (merged.length === 0) {
-    const fallback = UNIQUE_DEFAULT_BOOK_CATEGORIES.map((name) => ({
-      id: `default-${normalizeCategoryName(name).replace(/[^a-z0-9]+/g, '-')}`,
-      name,
-      description: '',
-      bookCount: 0,
-      isDefault: true,
-    }));
-
-    return fallback.sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
-  }
-
-  return merged.sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
+  return Array.from(normalized.values()).sort((first, second) =>
+    (first.name || '').localeCompare(second.name || '', undefined, { sensitivity: 'base' })
+  );
 };
 
 export async function seedDefaultBookCategories(supabaseClient) {
   if (!supabaseClient) return [];
-
   try {
-    const { data: existingRows, error } = await supabaseClient
+    const { data, error } = await supabaseClient
       .from('categories')
-      .select('id, name');
-
+      .select('id, name')
+      .order('name');
     if (error) throw error;
-
-    const namesInDb = new Set(
-      (existingRows || [])
-        .map(row => normalizeCategoryName(row.name))
-        .filter(Boolean)
-    );
-
-    const missing = Array.from(
-      new Map(
-        UNIQUE_DEFAULT_BOOK_CATEGORIES.map(name => [normalizeCategoryName(name), name])
-      ).values()
-    ).filter(name => {
-      const normalized = normalizeCategoryName(name);
-      return normalized && !namesInDb.has(normalized);
-    });
-
-    if (missing.length === 0) {
-      return existingRows || [];
-    }
-
-    const { data: inserted, error: insertError } = await supabaseClient
-      .from('categories')
-      .insert(missing.map(name => ({ name })))
-      .select('id, name');
-
-    if (insertError) throw insertError;
-
-    return [...(existingRows || []), ...(inserted || [])];
-  } catch (error) {
+    return data || [];
+  } catch {
     return [];
   }
 }

@@ -21,7 +21,6 @@ import { useBookPanelSession } from './useBookPanelSession';
 import { BookPanelStatusOverlays } from './BookPanelStatusOverlays/BookPanelStatusOverlays';
 import { BookDetails } from './BookDetails/BookDetails';
 import { recordCurrentlyReading } from '../../utils/currentlyReadingBooks';
-import { getPersistentPdfSource } from '../../utils/persistentPdfCache';
 
 export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchChange, onFullPageChange = () => {} }) => {
   const navigate = useNavigate();
@@ -53,6 +52,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
   const initialBooksLoadRef = useRef(false);
   const syncedGitHubBooksForUserRef = useRef(null);
   const previousSearchTermRef = useRef('');
+  const refreshCatalogRef = useRef(null);
   const { openReader, closeReaderView, isReaderOpen } = useReaderAudio();
 
   // Simple network error modal state
@@ -81,6 +81,18 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
     fetchSearch,
     fetchSearchRef,
   } = useBookPanelCatalogue({ categories, setNetworkRetryPage, setShowNetworkModal });
+
+  refreshCatalogRef.current = async () => {
+    await clearBookCaches();
+    setCategories(await loadBookCategories());
+    setCategoryRefreshVersion(version => version + 1);
+    if (searchTermRef.current.trim().length >= 2) {
+      setCurrentPage(1);
+      await fetchSearchRef.current?.(searchTermRef.current.trim(), 1);
+    } else {
+      await fetchAll(true, currentPageRef.current);
+    }
+  };
 
   // ⚡ Debounce search term to avoid excessive filtering on every keystroke
   useEffect(() => {
@@ -212,52 +224,43 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
   // Initial load + realtime subscription with polling fallback
   useEffect(() => {
     if (showAuthModal) return undefined;
+    let active = true;
     let poller = null;
     let channel = null;
-    const refreshCatalog = async () => {
-      await clearBookCaches();
-      setCategories(await loadBookCategories());
-      setCategoryRefreshVersion(version => version + 1);
-      if (searchTerm.trim().length >= 2) {
-        setCurrentPage(1);
-        await fetchSearchRef.current?.(searchTerm.trim(), 1);
-      } else {
-        await fetchAll(true, currentPageRef.current);
-      }
+    const stopPolling = () => {
+      if (!poller) return;
+      clearInterval(poller);
+      poller = null;
     };
-
-    poller = setInterval(() => {
-      refreshCatalog().catch(() => {});
-    }, 30 * 1000);
+    const startPolling = () => {
+      if (poller) return;
+      poller = setInterval(() => {
+        refreshCatalogRef.current?.().catch(() => {});
+      }, 30 * 1000);
+    };
+    startPolling();
 
     try {
       channel = supabase
         .channel('public:books')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'books' }, async (payload) => {
-          // Invalidate persistent caches and force refresh (DON'T reset page).
-          await clearBookCaches();
-          setCategoryRefreshVersion(version => version + 1);
-          if (searchTerm.trim().length >= 2) {
-            setCurrentPage(1);
-            await fetchSearchRef.current?.(searchTerm.trim(), 1);
-          } else {
-            await fetchAll(true, currentPageRef.current);
-          }
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'books' }, () => {
+          refreshCatalogRef.current?.().catch(() => {});
         })
         .subscribe((status) => {
-          if (status === 'SUBSCRIBED') {
-            if (poller) { clearInterval(poller); poller = null; }
-          }
+          if (!active) return;
+          if (status === 'SUBSCRIBED') stopPolling();
+          else startPolling();
         });
     } catch (err) {
       channel = null;
     }
 
     return () => {
+      active = false;
       if (channel) supabase.removeChannel(channel);
-      if (poller) clearInterval(poller);
+      stopPolling();
     };
-  }, [user?.id, loadingUser, showAuthModal, fetchAll, clearBookCaches, currentPageRef, fetchSearchRef, loadBookCategories, searchTerm, setCurrentPage]);
+  }, [user?.id, loadingUser, showAuthModal]);
 
   useEffect(() => {
     try {
@@ -428,11 +431,10 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
 
     try {
       const signedUrl = await getBookSignedUrl(book.id);
-      const pdfSource = await getPersistentPdfSource(`book:${book.id}`, signedUrl);
-      if (!pdfSource) throw new Error('Book PDF URL is unavailable');
+      if (!signedUrl) throw new Error('Book PDF URL is unavailable');
 
       recordCurrentlyReading(user?.id, book);
-      openReader({ ...book, downloadUrl: pdfSource });
+      openReader({ ...book, downloadUrl: signedUrl });
     } catch (error) {
       console.error('Failed to prepare book for reading:', error);
       setReaderOpenError('Could not open this book. Check your connection and try again.');
@@ -482,6 +484,12 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
   useEffect(() => {
     let active = true;
 
+    const normalizeCategoryValue = value => String(value || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[_-]+/g, ' ')
+      .replace(/\s+/g, ' ');
+
     const loadPopulatedSectorIds = async () => {
       const ids = new Set();
       const pageSize = 1000;
@@ -495,7 +503,16 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
 
         if (error || !data?.length) break;
         data.forEach(row => {
-          if (row.category_id != null) ids.add(String(row.category_id));
+          if (row.category_id == null) return;
+          const directId = String(row.category_id);
+          ids.add(directId);
+
+          const normalizedValue = normalizeCategoryValue(directId);
+          categories.forEach(category => {
+            if (normalizeCategoryValue(category.name) === normalizedValue) {
+              ids.add(String(category.id));
+            }
+          });
         });
         if (data.length < pageSize) break;
       }
@@ -505,7 +522,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
 
     loadPopulatedSectorIds();
     return () => { active = false; };
-  }, [categoryRefreshVersion]);
+  }, [categoryRefreshVersion, categories]);
 
   const sortedSelectedSectorBooks = useMemo(() => {
     const pickedBooks = sectorBookPicks[String(activeSector)] || [];

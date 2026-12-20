@@ -302,19 +302,37 @@ const Books = ({ userProfile }) => {
   useEffect(() => {
     if (!userProfile) return undefined;
 
+    let active = true;
+    let poller = setInterval(() => {
+      loadRef.current?.().catch(() => {});
+    }, 30 * 1000);
+    const stopPolling = () => {
+      if (!poller) return;
+      clearInterval(poller);
+      poller = null;
+    };
+
     const channel = supabase
       .channel('admin-books-updates')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'books' }, () => {
-        load();
+        loadRef.current?.().catch(() => {});
       })
-      .subscribe();
+      .subscribe((status) => {
+        if (!active) return;
+        if (status === 'SUBSCRIBED') stopPolling();
+        else if (!poller) {
+          poller = setInterval(() => {
+            loadRef.current?.().catch(() => {});
+          }, 30 * 1000);
+        }
+      });
 
     return () => {
+      active = false;
+      stopPolling();
       supabase.removeChannel(channel);
     };
-    // Reload when the current page/filter changes so Realtime uses current values.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, search, sectorFilter, sort.col, sort.dir, userProfile]);
+  }, [userProfile]);
 
   useEffect(() => {
     if (!userProfile) return undefined;

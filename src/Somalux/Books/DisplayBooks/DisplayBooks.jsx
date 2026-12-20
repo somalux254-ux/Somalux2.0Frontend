@@ -41,7 +41,9 @@ export const DisplayBooks = ({ books = [] }) => {
         if (error) return;
         const mappedBooks = (data || []).map(book => ({
           ...book,
-          bookImage: book.cover_image_url || null,
+          bookImage: /\.thumb\.webp(?:[?#]|$)/i.test(book.cover_image_url || '')
+            ? book.cover_image_url
+            : book.cover_image_url || null,
           createdAt: book.created_at,
         }));
         setFeaturedBooks(mappedBooks);

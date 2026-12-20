@@ -28,7 +28,7 @@ export const BookPanelBookCard = ({ book, index = 0, options = {}, onOpen, searc
   const isLeadShelfCover = shelfMode !== null && slotIndex === 0;
   const isPriorityRowCover = slotIndex < 3;
   const coverPriorityProps = {
-    fetchPriority: 'auto',
+    fetchPriority: isPriorityRowCover ? 'high' : 'auto',
     requestPriority: isPriorityRowCover ? 3 - slotIndex : 0,
   };
   const coverImage = hasAnimatedSlot ? (

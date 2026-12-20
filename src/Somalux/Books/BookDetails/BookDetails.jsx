@@ -29,7 +29,7 @@ export const BookDetails = ({
           <div className="modal-headerBKP"><h2>{selectedBook.title}</h2><p>by {selectedBook.author}</p></div>
           <div className="modal-bodyBKP">
             <div className="details-cover-wrapperBKP">
-              <BookCoverImage book={selectedBook} className="book-coverBKP details-book-coverBKP" loading="lazy" decoding="async" />
+              <BookCoverImage book={{ ...selectedBook, bookImage: selectedBook.cover_image_url || selectedBook.bookImage }} preferThumbnail={false} className="book-coverBKP details-book-coverBKP" loading="lazy" decoding="async" />
               <button onClick={() => toggleWishlist(selectedBook.id)} className={`mark-actionBKP ${wishlist.includes(selectedBook.id) ? 'activeBKP' : ''}`} title={wishlist.includes(selectedBook.id) ? 'Remove from wishlist' : 'Add to wishlist'} aria-label={wishlist.includes(selectedBook.id) ? 'Remove from wishlist' : 'Add to wishlist'}>
                 <FiBookmark size={20} strokeWidth={2.5} fill={wishlist.includes(selectedBook.id) ? '#22c55e' : 'none'} color="#22c55e" />
               </button>

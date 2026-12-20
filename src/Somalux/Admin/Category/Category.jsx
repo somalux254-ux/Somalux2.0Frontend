@@ -4,7 +4,6 @@ import { useAdminUI } from '../Context/AdminUIContext';
 import { supabase } from '../../Books/supabaseClient';
 import { createCategory, deleteCategory, fetchCategories, readCachedCategories, updateCategory } from '../../Category/categoryApi';
 import { syncGitHubBooks } from '../GitHub/githubFolderImportApi';
-import { seedDefaultCategories } from '../../Category/seedDefaultCategories';
 import './Category.css';
 
 const PAGE_SIZE = 20;
@@ -128,24 +127,6 @@ const Categories = () => {
     setPage((currentPage) => Math.min(currentPage, totalPages));
   }, [totalPages]);
 
-  const seedDefaults = async () => {
-    setSaving(true);
-    try {
-      const result = await seedDefaultCategories();
-      await load();
-      showToast({
-        type: 'success',
-        message: result.inserted > 0
-          ? `Seeded ${result.inserted} default categories.`
-          : 'Default categories are already present.'
-      });
-    } catch (error) {
-      showToast({ type: 'error', message: error?.message || 'Could not seed default categories.' });
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const add = async (categoryName = adding.name) => {
     const name = categoryName.trim();
     if (!name) {
@@ -265,12 +246,6 @@ const Categories = () => {
         <div className="category-add category-toolbar-actions">
           <button className="category-button" onClick={() => syncFromGitHub({ forceRefresh: true })} disabled={saving || syncingGitHub}>
             <FiGithub size={15} /> {syncingGitHub ? 'Syncing...' : 'Sync GitHub books'}
-          </button>
-          <button className="category-button" onClick={seedDefaults} disabled={saving}>
-            Seed defaults
-          </button>
-          <button className="category-button category-button--primary" onClick={promptForCategory} disabled={saving}>
-            Add category
           </button>
         </div>
         {syncingGitHub && <span className="category-sync-progress" role="status">{syncProgressLabel}</span>}

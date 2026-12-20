@@ -17,13 +17,7 @@ import { runBackAction } from './Somalux/Services/backNavigation';
 import { initializeTheme } from './theme';
 import { initializeOtaUpdates } from './ota';
 import './theme.css';
-// Remove old PWA workers so the website offers the native APK instead.
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', async () => {
-    const registrations = await navigator.serviceWorker.getRegistrations();
-    await Promise.all(registrations.map((registration) => registration.unregister()));
-  });
-}
+import { registerServiceWorker } from './utils/serviceWorkerManager';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 
@@ -69,10 +63,13 @@ const AppEntry = () => {
     : <SomaLux />;
 };
 
-root.render(
-  <React.StrictMode>
-    <AppEntry />
-  </React.StrictMode>
-);
+root.render(<AppEntry />);
 
 window.addEventListener('beforeunload', removeThemeListener, { once: true });
+
+// Register caching on web while native apps use OTA/updater paths.
+if ('serviceWorker' in navigator && !Capacitor.isNativePlatform()) {
+  window.addEventListener('load', () => {
+    registerServiceWorker().catch(() => {});
+  }, { once: true });
+}
