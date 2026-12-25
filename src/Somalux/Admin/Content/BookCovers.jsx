@@ -12,7 +12,7 @@ const getSector = file => {
 };
 
 const getCoverTitle = file => file.displayName || file.path.split('/').pop().replace(/\.[^.]+$/, '');
-const ALPHABET_LETTERS = ['All', '#', ...'ZYXWVUTSRQPONMLKJIHGFEDCBA'];
+const ALPHABET_LETTERS = ['All', '#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 const PAGE_SIZE = 25;
 const coverTitleCollator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 const getCoverCacheKey = file => `admin-cover:${file.path}:${file.size}`;
@@ -165,7 +165,7 @@ const BookCovers = () => {
   const sectors = useMemo(() => [...new Set([
     ...categories.map(category => category.name),
     ...(sectorCounts.Uncategorized ? ['Uncategorized'] : []),
-  ])].sort((a, b) => coverTitleCollator.compare(b, a)), [categories, sectorCounts]);
+  ])].sort((a, b) => coverTitleCollator.compare(a, b)), [categories, sectorCounts]);
   const generationSectors = useMemo(() => [...new Set([
     ...categories.filter(category => !isSyntheticCategoryId(category.id)).map(category => category.name),
     'Uncategorized',
@@ -175,7 +175,7 @@ const BookCovers = () => {
       const coverCount = sectorCounts[sector] || 0;
       return !(bookCount > 0 && coverCount === bookCount);
     })
-    .sort((a, b) => coverTitleCollator.compare(b, a)), [bookCounts, categories, sectorCounts]);
+    .sort((a, b) => coverTitleCollator.compare(a, b)), [bookCounts, categories, sectorCounts]);
 
   useEffect(() => {
     if (generationSector && !generationSectors.includes(generationSector)) {

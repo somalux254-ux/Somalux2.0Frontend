@@ -20,7 +20,6 @@ import SimpleScrollFloatingAudioPlayer from '../SimpleScrollFloatingAudioPlayer'
 import SimpleScrollBookmarksPage from '../SimpleScrollBookmarksPage';
 import { cachePdfAfterFirstPage, getPersistentPdfSource } from '../../../utils/persistentPdfCache';
 import { SystemBars } from '../../../theme';
-import loadingSvg from '../loading.svg';
 import './SimpleScrollReader.css';
 
 const PersistentTts = registerPlugin('PersistentTts');
@@ -133,8 +132,6 @@ const SimpleScrollReader = ({ src, title, author, coverUrl, onClose, onAudioClos
   const [scale, setScale] = useState(DEFAULT_ZOOM);
   const [mobileScale, setMobileScale] = useState(DEFAULT_ZOOM); // Separate mobile zoom state
   const mobileScaleRef = useRef(DEFAULT_ZOOM);
-  const loadingMessages = ['Loading book', 'Rendering pages', 'Opening book'];
-  const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
   const zoomTimeoutRef = useRef(null);
   const zoomAnchorRef = useRef(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -266,7 +263,6 @@ const SimpleScrollReader = ({ src, title, author, coverUrl, onClose, onAudioClos
     const nextNumPages = pdfDocument?.numPages || 0;
     pdfDocumentRef.current = pdfDocument;
     setNumPages(nextNumPages);
-    setLoadingMessageIndex(1);
     // Render the opening pages together so the reader does not open into blanks.
     const initialVisiblePages = new Set(
       Array.from({ length: Math.min(nextNumPages, INITIAL_RENDER_PAGE_COUNT) }, (_, index) => index + 1)
@@ -280,7 +276,6 @@ const SimpleScrollReader = ({ src, title, author, coverUrl, onClose, onAudioClos
     hasRenderedFirstPageRef.current = true;
     setFirstPageRendered(true);
     cachePdfAfterFirstPage(cacheKey, src);
-    setLoadingMessageIndex(2);
     setIsLoading(false);
 
     setShouldRenderTextLayer(true);

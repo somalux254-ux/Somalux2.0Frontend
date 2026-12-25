@@ -3,7 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { BookPanel } from "../Books/BookPanel";
 import { PaperPanel } from "../PastPapers/Pastpapers";
 import { Profile } from '../UserProfile/Profile';
-import { FiX } from 'react-icons/fi';
+import { FiX, FiFileText } from 'react-icons/fi';
+import bookFooterIcon from '../../Assets/book-footer.svg';
 import './Home.css';
 
 const useBookManagementInteractions = ({ activeTab, isBooksOrExamsPage }) => {
@@ -137,8 +138,8 @@ export const BookManagement = () => {
 
   // Tab definitions (without components to avoid rendering all)
   const tabs = [
-    { id: 'books',      label: 'Books' },
-    { id: 'pastpapers', label: 'Exams' },
+    { id: 'books',      label: 'Books',     Icon: () => <img className="tab-icon custom-tab-icon" src={bookFooterIcon} alt="" aria-hidden="true" /> },
+    { id: 'pastpapers', label: 'Exams',     Icon: FiFileText },
   ];
 
   // Navigate to tab by updating URL
@@ -212,6 +213,7 @@ export const BookManagement = () => {
               className={`tool-button-convert ${activeTab === tab.id ? 'active-convert' : ''}`}
               onClick={() => navigateToTab(tab.id)}
             >
+              <tab.Icon className="tab-icon" aria-hidden="true" />
               <span>{tab.label}</span>
             </button>
           ))}

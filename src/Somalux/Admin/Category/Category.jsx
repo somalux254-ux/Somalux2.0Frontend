@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FiEdit2, FiFolder, FiGithub, FiSearch, FiTrash2 } from 'react-icons/fi';
 import { useAdminUI } from '../Context/AdminUIContext';
 import { supabase } from '../../Books/supabaseClient';
-import { createCategory, deleteCategory, fetchCategories, readCachedCategories, updateCategory } from '../../Category/categoryApi';
+import { deleteCategory, fetchCategories, readCachedCategories, updateCategory } from '../../Category/categoryApi';
 import { syncGitHubBooks } from '../GitHub/githubFolderImportApi';
 import './Category.css';
 
@@ -20,14 +20,13 @@ const readCachedCounts = () => {
 };
 
 const Categories = () => {
-  const { confirm, prompt, showToast } = useAdminUI();
+  const { confirm, showToast } = useAdminUI();
   const initialCategoryCache = typeof localStorage !== 'undefined' ? readCachedCategories() : null;
   const [rows, setRows] = useState(initialCategoryCache?.rows || []);
   const [bookCounts, setBookCounts] = useState(readCachedCounts);
   const [loading, setLoading] = useState(!(initialCategoryCache?.rows?.length));
   const [loadError, setLoadError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
-  const [adding, setAdding] = useState({ name: '' });
   const [editingId, setEditingId] = useState(null);
   const [draft, setDraft] = useState({ name: '' });
   const [saving, setSaving] = useState(false);
@@ -126,37 +125,6 @@ const Categories = () => {
   useEffect(() => {
     setPage((currentPage) => Math.min(currentPage, totalPages));
   }, [totalPages]);
-
-  const add = async (categoryName = adding.name) => {
-    const name = categoryName.trim();
-    if (!name) {
-      showToast({ type: 'error', message: 'Category name is required.' });
-      return;
-    }
-    setSaving(true);
-    try {
-      await createCategory({ name });
-      setAdding({ name: '' });
-      await load();
-      showToast({ type: 'success', message: 'Category created successfully.' });
-    } catch (error) {
-      showToast({ type: 'error', message: error?.message || 'Could not create category.' });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const promptForCategory = async () => {
-    const name = await prompt({
-      title: 'Add category',
-      label: 'Category name',
-      confirmLabel: 'Save',
-      cancelLabel: 'Cancel',
-      inputClassName: 'category-name-prompt-input',
-      actionsClassName: 'category-name-prompt-actions'
-    });
-    if (name?.trim()) await add(name);
-  };
 
   const startEdit = (row) => {
     setEditingId(row.id);

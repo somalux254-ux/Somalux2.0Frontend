@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { fetchStats, fetchViewDetails } from '../api';
+import { fetchStats, fetchViewDetails, fetchBookCoverFiles } from '../api';
 import { syncGitHubBooks } from '../GitHub/githubFolderImportApi';
 import { FiX, FiEye, FiGithub } from 'react-icons/fi';
 import { Box, Grid, Card, CardContent, Typography, Divider } from '@mui/material';
@@ -34,7 +34,7 @@ const readCachedDashboardStats = () => {
 const Overview = () => {
   const [cachedStats] = useState(readCachedDashboardStats);
   const [stats, setStats] = useState(() => cachedStats || {
-    counts: { books: 0, users: 0, downloads: 0, views: 0, universities: 0, pastPapers: 0, androidApkDownloads: 0 },
+    counts: { books: 0, users: 0, downloads: 0, views: 0, universities: 0, pastPapers: 0, androidApkDownloads: 0, covers: 0, missingCovers: 0 },
     monthly: [],
     top: [],
     topPastPapers: [],
@@ -219,10 +219,14 @@ const Overview = () => {
     (async () => {
       setLoading(true);
       try {
-        const data = await fetchStats();
-        setStats(data);
+        const [data, coverResult] = await Promise.all([
+          fetchStats(),
+          fetchBookCoverFiles('All sectors').catch(() => null),
+        ]);
+        const dataWithCovers = mergeCoverSummary(data, coverResult);
+        setStats(dataWithCovers);
         try {
-          localStorage.setItem(DASHBOARD_CACHE_KEY, JSON.stringify({ timestamp: Date.now(), stats: data }));
+          localStorage.setItem(DASHBOARD_CACHE_KEY, JSON.stringify({ timestamp: Date.now(), stats: dataWithCovers }));
         } catch (error) {
           // Dashboard remains usable if storage is full or unavailable.
         }
@@ -248,10 +252,14 @@ const Overview = () => {
           setBookSyncMessage(`${progress.phase || 'Scanning GitHub'}${totals}${item}`);
         }
       });
-      const refreshedStats = await fetchStats();
-      setStats(refreshedStats);
+      const [refreshedStats, coverResult] = await Promise.all([
+        fetchStats(),
+        fetchBookCoverFiles('All sectors').catch(() => null),
+      ]);
+      const refreshedStatsWithCovers = mergeCoverSummary(refreshedStats, coverResult);
+      setStats(refreshedStatsWithCovers);
       try {
-        localStorage.setItem(DASHBOARD_CACHE_KEY, JSON.stringify({ timestamp: Date.now(), stats: refreshedStats }));
+        localStorage.setItem(DASHBOARD_CACHE_KEY, JSON.stringify({ timestamp: Date.now(), stats: refreshedStatsWithCovers }));
       } catch (_) {}
 
       const scanErrors = result.scanErrors?.length || 0;
@@ -361,6 +369,19 @@ const Overview = () => {
                     <Typography variant="h5" sx={{ color: '#e9edef', fontSize: '1.1rem' }}>{stats.counts.androidApkDownloads || 0}</Typography>
                     <Box sx={{ fontSize: 10, px: 0.5, py: 0.15, borderRadius: 999, bgcolor: 'rgba(139,92,246,0.1)', color: '#a78bfa' }}>
                       GitHub
+                    </Box>
+                  </Box>
+                </CardContent>
+              </Card>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 4, lg: 1.7 }}>
+              <Card sx={{ background: '#111b21', borderRadius: 1, boxShadow: '0 1px 2px rgba(0,0,0,0.3)' }}>
+                <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 0.2, padding: 0.75 }}>
+                  <Typography variant="caption" sx={{ color: '#8696a0', fontSize: '0.65rem' }}>Book Covers</Typography>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mt: 0.1 }}>
+                    <Typography variant="h5" sx={{ color: '#e9edef', fontSize: '1.1rem' }}>{stats.counts.covers || 0}</Typography>
+                    <Box sx={{ fontSize: 10, px: 0.5, py: 0.15, borderRadius: 999, bgcolor: 'rgba(255,204,0,0.1)', color: '#FFCC00' }}>
+                      {stats.counts.missingCovers || 0} missing
                     </Box>
                   </Box>
                 </CardContent>
@@ -993,6 +1014,24 @@ const Overview = () => {
       )}
     </Box>
   );
+};
+
+const mergeCoverSummary = (statsValue, coverResult) => {
+  const bookCounts = coverResult?.bookCounts || {};
+  const coverCounts = coverResult?.sectorCounts || {};
+  const missingCovers = Object.entries(bookCounts).reduce((total, [sector, bookCount]) => {
+    const missing = Math.max(0, Number(bookCount || 0) - Number(coverCounts[sector] || 0));
+    return total + missing;
+  }, 0);
+
+  return {
+    ...statsValue,
+    counts: {
+      ...statsValue.counts,
+      covers: Number(coverResult?.totalFiles ?? coverResult?.files?.length ?? 0),
+      missingCovers,
+    },
+  };
 };
 
 export default Overview;

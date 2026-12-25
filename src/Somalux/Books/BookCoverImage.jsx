@@ -36,11 +36,11 @@ const processCoverQueue = () => {
   }
 };
 
-const enqueueCoverRequest = (book, onComplete) => {
+const enqueueCoverRequest = (bookId, sectorName, title, onComplete) => {
   const request = {
-    bookId: book.id,
-    sectorName: String(book.genre || book.categoryName || book.categoryId || 'Uncategorized').trim(),
-    title: String(book.title || book.id).trim(),
+    bookId,
+    sectorName,
+    title: String(title || bookId).trim(),
     onComplete,
     sequence: coverRequestSequence++,
     active: true,
@@ -62,6 +62,10 @@ export const BookCoverImage = ({
   style,
   preferThumbnail = true,
 }) => {
+  const bookId = book?.id;
+  const bookTitle = book?.title;
+  const bookAuthor = book?.author;
+  const sectorName = String(book?.genre || book?.categoryName || book?.categoryId || 'Uncategorized').trim();
   const originalCoverUrl = book?.bookImage || book?.cover_image_url || null;
   const thumbnailCoverUrl = preferThumbnail
     ? getBookThumbnailUrl(originalCoverUrl)
@@ -83,11 +87,11 @@ export const BookCoverImage = ({
     let active = true;
     signedFallbackTriedRef.current = false;
     directCacheStartedRef.current = false;
-    const fallback = makeTitledCoverFallback(book?.title, book?.author);
+    const fallback = makeTitledCoverFallback(bookTitle, bookAuthor);
 
     setIsLoading(true);
     setSource(directCoverUrl || makeBookCoverLoadingFallback());
-    if (!book?.id) {
+    if (!bookId) {
       setSource(directCoverUrl || fallback);
       setIsLoading(false);
       return () => { active = false; };
@@ -107,7 +111,7 @@ export const BookCoverImage = ({
         observer.observe(imageRef.current);
       }
 
-      getCachedDirectBookCoverUrl(book.id, directCoverUrl)
+      getCachedDirectBookCoverUrl(bookId, directCoverUrl)
         .then(url => {
           if (!active) return;
           if (url) setSource(url);
@@ -130,7 +134,7 @@ export const BookCoverImage = ({
       const observer = new IntersectionObserver(([entry]) => {
         if (!entry.isIntersecting) return;
         observer.disconnect();
-        cancelQueuedRequest = enqueueCoverRequest(book, url => {
+        cancelQueuedRequest = enqueueCoverRequest(bookId, sectorName, bookTitle, url => {
           if (active) {
             setSource(url || fallback);
             setIsLoading(false);
@@ -147,14 +151,14 @@ export const BookCoverImage = ({
     }
 
     if (orderedFetch) {
-      cancelQueuedRequest = enqueueCoverRequest(book, url => {
+      cancelQueuedRequest = enqueueCoverRequest(bookId, sectorName, bookTitle, url => {
         if (active) {
           setSource(url || fallback);
           setIsLoading(false);
         }
       });
     } else {
-      cancelQueuedRequest = enqueueCoverRequest(book, url => {
+      cancelQueuedRequest = enqueueCoverRequest(bookId, sectorName, bookTitle, url => {
           if (active) {
             setSource(url || fallback);
             setIsLoading(false);
@@ -166,30 +170,30 @@ export const BookCoverImage = ({
       active = false;
       cancelQueuedRequest();
     };
-  }, [book?.id, directCoverUrl, book?.title, book?.author, orderedFetch, requestPriority]);
+  }, [bookId, bookTitle, bookAuthor, sectorName, directCoverUrl, orderedFetch, requestPriority]);
 
   const handleImageError = () => {
-    if (directCoverUrl && source !== makeTitledCoverFallback(book?.title, book?.author)
-      && book?.id && !signedFallbackTriedRef.current) {
+    if (directCoverUrl && source !== makeTitledCoverFallback(bookTitle, bookAuthor)
+      && bookId && !signedFallbackTriedRef.current) {
       signedFallbackTriedRef.current = true;
-      const fallback = makeTitledCoverFallback(book.title, book.author);
+      const fallback = makeTitledCoverFallback(bookTitle, bookAuthor);
       setSource(fallback);
       setIsLoading(false);
-      enqueueCoverRequest(book, url => {
+      enqueueCoverRequest(bookId, sectorName, bookTitle, url => {
         setSource(url || fallback);
         setIsLoading(false);
       });
       return;
     }
-    setSource(makeTitledCoverFallback(book?.title, book?.author));
+    setSource(makeTitledCoverFallback(bookTitle, bookAuthor));
     setIsLoading(false);
   };
 
   const handleImageLoad = () => {
     setIsLoading(false);
-    if (!directCoverUrl || !book?.id || source !== directCoverUrl || directCacheStartedRef.current) return;
+    if (!directCoverUrl || !bookId || source !== directCoverUrl || directCacheStartedRef.current) return;
     directCacheStartedRef.current = true;
-    getDirectBookCoverUrl(book.id, directCoverUrl)
+    getDirectBookCoverUrl(bookId, directCoverUrl)
       .then(url => { if (url && url !== directCoverUrl) setSource(url); })
       .catch(() => {});
   };
@@ -198,7 +202,7 @@ export const BookCoverImage = ({
     <img
       src={source}
       ref={imageRef}
-      alt={book?.title || 'Book cover'}
+      alt={bookTitle || 'Book cover'}
       className={`${className}${isLoading ? ' is-loading-cover' : ''}`}
       loading={loading}
       decoding={decoding}

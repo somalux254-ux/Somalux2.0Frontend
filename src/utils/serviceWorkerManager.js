@@ -34,15 +34,6 @@ export const registerServiceWorker = async () => {
 };
 
 /**
- * Notify user that new version is available
- * Can show toast or banner
- */
-function notifyNewVersionAvailable(registration) {
-  // You can implement a toast notification here
-  // Don't auto-update - let user manually refresh when ready
-}
-
-/**
  * Tell service worker to skip waiting and activate immediately
  */
 export const skipWaiting = (registration) => {
