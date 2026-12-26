@@ -9,12 +9,12 @@
  * 4. Broadcast cache updates to all tabs in real-time
  */
 
-const CACHE_VERSION = '2.1.0';
+const CACHE_VERSION = '2.3.0';
 const STATIC_CACHE = `static-cache-${CACHE_VERSION}`;
 const API_CACHE = `api-cache-${CACHE_VERSION}`;
 const FEATURES_CACHE = 'features-cache';
 const PDF_CACHE = 'pdf-cache-v1'; // Dedicated cache for PDFs with aggressive caching
-const IMAGE_CACHE = 'image-cache-v1'; // Dedicated cache for images with aggressive caching
+const IMAGE_CACHE = 'image-cache-v2'; // Persistent cache for book covers and other images
 
 const STATIC_ASSETS = [
   '/index.html',
@@ -97,15 +97,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // GitHub-hosted book covers - AGGRESSIVE CACHE FIRST
-  if (url.hostname === 'raw.githubusercontent.com' && /\.(png|jpe?g|webp|gif)$/i.test(url.pathname)) {
-    event.respondWith(aggressiveCacheFirstStrategy(request, IMAGE_CACHE));
+  // Images are cache-first; opaque cross-origin image responses are cacheable too.
+  if (request.destination === 'image') {
+    const imageResult = imageCacheFirstStrategy(request);
+    event.respondWith(imageResult.then(result => result.response));
+    event.waitUntil(imageResult.then(async result => {
+      if (!result.cache) return;
+      await result.cache.put(request, result.response.clone());
+      const keys = await result.cache.keys();
+      if (keys.length > 400) {
+        await Promise.all(keys.slice(0, keys.length - 400).map(key => result.cache.delete(key)));
+      }
+    }).catch(() => {}));
     return;
   }
 
   // Static assets - CACHE FIRST
-  if (request.destination === 'image' || 
-      request.destination === 'script' || 
+  if (request.destination === 'script' ||
       request.destination === 'style') {
     event.respondWith(cacheFirstStrategy(request, STATIC_CACHE));
     return;
@@ -156,6 +164,30 @@ async function networkFirstStrategy(request, cacheName, timeout = 10000) {
       status: 503,
       statusText: 'Service Unavailable',
     });
+  }
+}
+
+async function imageCacheFirstStrategy(request) {
+  let cache = null;
+  try {
+    cache = await caches.open(IMAGE_CACHE);
+    const cached = await cache.match(request);
+    if (cached) return { response: cached, cache: null };
+  } catch {
+    cache = null;
+  }
+
+  try {
+    const response = await fetch(request);
+    if (response && (response.ok || response.type === 'opaque')) {
+      return { response, cache };
+    }
+    return { response, cache: null };
+  } catch {
+    return {
+      response: new Response('Image unavailable', { status: 503, statusText: 'Service Unavailable' }),
+      cache: null,
+    };
   }
 }
 
@@ -240,6 +272,14 @@ async function aggressiveCacheFirstStrategy(request, cacheName) {
  * Listen for messages from client
  */
 self.addEventListener('message', (event) => {
+  if (event.data?.type === 'EVICT_CACHED_IMAGE' && event.data.url) {
+    event.waitUntil(
+      caches.open(IMAGE_CACHE)
+        .then(cache => cache.delete(event.data.url))
+        .catch(() => {})
+    );
+  }
+
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }

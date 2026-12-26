@@ -1361,7 +1361,7 @@ html:has(.book-management) body {
     border: 1px solid rgba(255, 255, 255, 0.08) !important;
     border-radius: 999px !important;
     background: var(--bg-card) !important;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38) !important;
+    box-shadow: none !important;
     transform: none !important;
   }
 

@@ -21,6 +21,7 @@ import { useBookPanelSession } from './useBookPanelSession';
 import { BookPanelStatusOverlays } from './BookPanelStatusOverlays/BookPanelStatusOverlays';
 import { BookDetails } from './BookDetails/BookDetails';
 import { recordCurrentlyReading } from '../../utils/currentlyReadingBooks';
+import { getCachedPersistentPdfSource, savePersistentPdf } from '../../utils/persistentPdfCache';
 
 export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchChange, onFullPageChange = () => {} }) => {
   const navigate = useNavigate();
@@ -47,6 +48,8 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
   const [authAction, setAuthAction] = useState(() => location.state?.authAction || 'action');
   const [openingBookId, setOpeningBookId] = useState(null);
   const [readerOpenError, setReaderOpenError] = useState('');
+  const [offlineSaveState, setOfflineSaveState] = useState('idle');
+  const [offlineSaveError, setOfflineSaveError] = useState('');
   const [categoryRefreshVersion, setCategoryRefreshVersion] = useState(0);
   const [categories, setCategories] = useState([]);
   const initialBooksLoadRef = useRef(false);
@@ -304,11 +307,31 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
     if (!requireAuth('view')) return;
     setSelectedBook(book);
     setReaderOpenError('');
+    setOfflineSaveError('');
     setWelcomeMessage(false);
 
     // Warm the signed URL while the details modal is open so Read is immediate.
-    getBookSignedUrl(book.id).catch(() => {});
+    if (navigator.onLine) getBookSignedUrl(book.id).catch(() => {});
   };
+
+  useEffect(() => {
+    if (!selectedBook?.id) {
+      setOfflineSaveState('idle');
+      return undefined;
+    }
+
+    let active = true;
+    setOfflineSaveState('checking');
+    getCachedPersistentPdfSource(`book:${selectedBook.id}`)
+      .then(url => {
+        if (active) setOfflineSaveState(url ? 'saved' : 'ready');
+      })
+      .catch(() => {
+        if (active) setOfflineSaveState('ready');
+      });
+
+    return () => { active = false; };
+  }, [selectedBook?.id]);
 
   const toggleFilters = () => {
     setShowFilters(prev => !prev);
@@ -342,6 +365,23 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
       return false;
     }
     return true;
+  };
+
+  const handleSaveBookOffline = async () => {
+    const book = selectedBook;
+    if (!book?.id || !requireAuth('download')) return;
+
+    setOfflineSaveState('saving');
+    setOfflineSaveError('');
+    try {
+      const signedUrl = await getBookSignedUrl(book.id);
+      const saved = await savePersistentPdf(`book:${book.id}`, signedUrl);
+      if (!saved) throw new Error('Offline storage is unavailable on this device');
+      setOfflineSaveState('saved');
+    } catch (error) {
+      setOfflineSaveState('error');
+      setOfflineSaveError(error.message || 'Could not save this book offline');
+    }
   };
 
   const {
@@ -430,6 +470,13 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
     setReaderOpenError('');
 
     try {
+      const cachedPdfUrl = await getCachedPersistentPdfSource(`book:${book.id}`);
+      if (cachedPdfUrl) {
+        recordCurrentlyReading(user?.id, book);
+        openReader({ ...book, downloadUrl: cachedPdfUrl });
+        return;
+      }
+
       const signedUrl = await getBookSignedUrl(book.id);
       if (!signedUrl) throw new Error('Book PDF URL is unavailable');
 
@@ -658,6 +705,9 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
         handleReadClick={handleReadClick}
         openingBookId={openingBookId}
         readerOpenError={readerOpenError}
+        offlineSaveState={offlineSaveState}
+        offlineSaveError={offlineSaveError}
+        onSaveOffline={handleSaveBookOffline}
         showAuthModal={showAuthModal}
         setShowAuthModal={setShowAuthModal}
         authAction={authAction}

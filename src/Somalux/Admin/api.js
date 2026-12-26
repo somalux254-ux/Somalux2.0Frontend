@@ -54,6 +54,27 @@ export function getBackendOrigin() {
   }
   return API_URL;
 }
+export async function evictBookCoverCache(bookId, directUrls = []) {
+  if (!bookId) return;
+
+  const signedCacheKey = `v3:${bookId}`;
+  const signedCacheEntry = signedCoverUrlCache.get(signedCacheKey);
+  if (signedCacheEntry?.url?.startsWith('blob:')) URL.revokeObjectURL(signedCacheEntry.url);
+  signedCoverUrlCache.delete(signedCacheKey);
+  coverRequestsInFlight.delete(signedCacheKey);
+
+  const cacheKeys = [signedCacheKey];
+  directUrls.filter(Boolean).forEach(directUrl => {
+    const directCacheKey = `direct:${bookId}:${directUrl}`;
+    const directCacheEntry = directCoverUrlCache.get(directCacheKey);
+    if (directCacheEntry?.url?.startsWith('blob:')) URL.revokeObjectURL(directCacheEntry.url);
+    directCoverUrlCache.delete(directCacheKey);
+    directCoverRequestsInFlight.delete(directCacheKey);
+    cacheKeys.push(directCacheKey);
+  });
+
+  await Promise.all(cacheKeys.map(cacheKey => indexedDBCache.removeCover(cacheKey)));
+}
 
 export async function getBookSignedUrl(bookId) {
   if (!bookId) throw new Error('Book id is required');
@@ -544,8 +565,6 @@ export async function updateBook(id, { updates, newPdfFile, newCoverFile, oldFil
   if (cachedCover?.url?.startsWith('blob:')) URL.revokeObjectURL(cachedCover.url);
   signedCoverUrlCache.delete(id);
   coverRequestsInFlight.delete(id);
-  directCoverUrlCache.delete(id);
-  directCoverRequestsInFlight.delete(id);
   await indexedDBCache.removeCover(id);
   if (newPdfFile) signedBookUrlCache.delete(id);
   return data;
@@ -1994,24 +2013,33 @@ export async function fetchAllProfilesForVerify() {
   }
 }
 
+const loadCachedBookCoverUrl = async bookId => {
+  if (!bookId) return null;
+  const coverCacheKey = `v3:${bookId}`;
+  const cached = signedCoverUrlCache.get(coverCacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.url;
+
+  const cachedBlob = await indexedDBCache.loadCover(coverCacheKey);
+  if (!cachedBlob) return null;
+
+  const url = URL.createObjectURL(cachedBlob);
+  signedCoverUrlCache.set(coverCacheKey, { url, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000 });
+  return url;
+};
+
+export const getCachedBookCoverUrl = loadCachedBookCoverUrl;
+
 export async function getBookCoverUrl(bookId) {
   if (!bookId) throw new Error('Book id is required');
 
   const coverCacheKey = `v3:${bookId}`;
-  const cached = signedCoverUrlCache.get(coverCacheKey);
-  if (cached && cached.expiresAt > Date.now()) return cached.url;
+  const cachedUrl = await loadCachedBookCoverUrl(bookId);
+  if (cachedUrl) return cachedUrl;
 
   const inFlight = coverRequestsInFlight.get(coverCacheKey);
   if (inFlight) return inFlight;
 
   const request = (async () => {
-    const cachedBlob = await indexedDBCache.loadCover(coverCacheKey);
-    if (cachedBlob) {
-      const url = URL.createObjectURL(cachedBlob);
-      signedCoverUrlCache.set(coverCacheKey, { url, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000 });
-      return url;
-    }
-
     let accessToken = null;
     try {
       accessToken = await getValidAccessToken();
@@ -2041,22 +2069,22 @@ export async function getBookCoverUrl(bookId) {
 }
 
 export async function getCachedDirectBookCoverUrl(bookId, directUrl) {
-  if (!bookId || !directUrl) return directUrl || null;
+  if (!bookId || !directUrl) return null;
 
   const cacheKey = `direct:${bookId}:${directUrl}`;
   const cached = directCoverUrlCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.url;
 
-  const cachedBlob = await indexedDBCache.loadCover(cacheKey);
-  if (!cachedBlob) return null;
+  const blob = await indexedDBCache.loadCover(cacheKey);
+  if (!blob) return null;
 
-  const url = URL.createObjectURL(cachedBlob);
+  const url = URL.createObjectURL(blob);
   directCoverUrlCache.set(cacheKey, { url, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000 });
   return url;
 }
 
-export async function getDirectBookCoverUrl(bookId, directUrl) {
-  if (!bookId || !directUrl) return directUrl || null;
+export async function cacheDirectBookCoverUrl(bookId, directUrl) {
+  if (!bookId || !directUrl) return null;
 
   const cacheKey = `direct:${bookId}:${directUrl}`;
   const inFlight = directCoverRequestsInFlight.get(cacheKey);
@@ -2068,17 +2096,17 @@ export async function getDirectBookCoverUrl(bookId, directUrl) {
 
     try {
       const response = await fetch(directUrl, { cache: 'force-cache' });
-      if (!response.ok) return directUrl;
-
+      if (!response.ok) return null;
       const blob = await response.blob();
-      if (!blob.size) return directUrl;
+      const contentType = (response.headers.get('content-type') || blob.type || '').toLowerCase();
+      if (!blob.size || contentType.includes('text/html') || contentType.includes('application/json')) return null;
 
       await indexedDBCache.saveCover(cacheKey, blob, 8760);
       const url = URL.createObjectURL(blob);
       directCoverUrlCache.set(cacheKey, { url, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000 });
       return url;
     } catch {
-      return directUrl;
+      return null;
     }
   })();
 
@@ -2119,21 +2147,6 @@ export async function deleteBookCover(filePath) {
 
 export function getBookThumbnailUrl(directUrl) {
   if (typeof directUrl !== 'string' || !directUrl) return null;
+  if (/\.thumb\.webp(?:$|[?#])/i.test(directUrl)) return directUrl;
   return directUrl.replace(/\.(png|jpe?g|webp|gif)(?:$|[?#])/i, '.thumb.webp');
-}
-
-export async function preloadBookCoverUrls(books) {
-  if (!Array.isArray(books) || typeof window === 'undefined') return;
-  const unique = [];
-  const seen = new Set();
-  for (const book of books.slice(0, 24)) {
-    const originalUrl = book?.bookImage || book?.cover_image_url || book?.cover_url || null;
-    const thumbnailUrl = getBookThumbnailUrl(originalUrl);
-    if (!book?.id || !thumbnailUrl || seen.has(String(book.id))) continue;
-    seen.add(String(book.id));
-    unique.push({ bookId: book.id, thumbnailUrl });
-  }
-  await Promise.all(unique.map(({ bookId, thumbnailUrl }) =>
-    getDirectBookCoverUrl(bookId, thumbnailUrl).catch(() => null)
-  ));
 }

@@ -1,47 +1,63 @@
 const CACHE_NAME = 'somalux-pdf-files-v1';
 const inFlightCaches = new Map();
-const objectUrls = new Set();
+const objectUrls = new Map();
 
 const cacheRequestFor = (cacheKey) => new Request(
   `https://somalux.local/pdf-cache/${encodeURIComponent(cacheKey)}`
 );
 
-export async function getPersistentPdfSource(cacheKey, networkSource) {
-  if (!cacheKey || !networkSource || !('caches' in window)) return networkSource;
+export async function getCachedPersistentPdfSource(cacheKey) {
+  if (!cacheKey || typeof window === 'undefined' || !('caches' in window)) return null;
+  if (objectUrls.has(cacheKey)) return objectUrls.get(cacheKey);
 
   try {
     const cache = await caches.open(CACHE_NAME);
     const cachedResponse = await cache.match(cacheRequestFor(cacheKey));
-    if (!cachedResponse) return networkSource;
+    if (!cachedResponse) return null;
 
     const blobUrl = URL.createObjectURL(await cachedResponse.blob());
-    objectUrls.add(blobUrl);
+    objectUrls.set(cacheKey, blobUrl);
     return blobUrl;
-  } catch (error) {
-    return networkSource;
+  } catch {
+    return null;
   }
 }
 
-export function cachePdfAfterFirstPage(cacheKey, networkSource) {
-  if (!cacheKey || !networkSource || !('caches' in window) || inFlightCaches.has(cacheKey)) return;
+export async function getPersistentPdfSource(cacheKey, networkSource) {
+  if (!networkSource) return null;
+  if (typeof networkSource === 'string' && networkSource.startsWith('blob:')) return networkSource;
+  return (await getCachedPersistentPdfSource(cacheKey)) || networkSource;
+}
+
+export async function savePersistentPdf(cacheKey, networkSource) {
+  if (!cacheKey || !networkSource || typeof window === 'undefined' || !('caches' in window)) return false;
+  const existing = inFlightCaches.get(cacheKey);
+  if (existing) return existing;
 
   const request = (async () => {
     try {
       const cache = await caches.open(CACHE_NAME);
       const cacheRequest = cacheRequestFor(cacheKey);
-      if (await cache.match(cacheRequest)) return;
+      if (await cache.match(cacheRequest)) return true;
 
       const response = await fetch(networkSource, { cache: 'no-store' });
-      if (!response.ok) return;
+      if (!response.ok) throw new Error(`Could not save PDF offline (${response.status})`);
 
       await cache.put(cacheRequest, response);
+      return true;
     } catch  {
+      throw new Error('Could not save this book for offline reading');
     } finally {
       inFlightCaches.delete(cacheKey);
     }
   })();
 
   inFlightCaches.set(cacheKey, request);
+  return request;
+}
+
+export function cachePdfAfterFirstPage(cacheKey, networkSource) {
+  savePersistentPdf(cacheKey, networkSource).catch(() => {});
 }
 
 export async function clearPersistentPdfCache() {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { FiBookmark, FiX } from 'react-icons/fi';
+import { FiBookmark, FiCheck, FiDownload, FiX } from 'react-icons/fi';
 import { AuthModal } from '../../../auth/AuthModal';
 import SubscriptionModal from '../../Subscriptions/SubscriptionModal';
 import { BookCoverImage } from '../BookCoverImage';
@@ -13,6 +13,9 @@ export const BookDetails = ({
   handleReadClick,
   openingBookId,
   readerOpenError,
+  offlineSaveState,
+  offlineSaveError,
+  onSaveOffline,
   showAuthModal,
   setShowAuthModal,
   authAction,
@@ -38,7 +41,19 @@ export const BookDetails = ({
           </div>
           <div className="modal-actionsBKP">
             {readerOpenError && <p className="reader-open-errorBKP" role="alert">{readerOpenError}</p>}
+            {offlineSaveError && <p className="reader-open-errorBKP" role="alert">{offlineSaveError}</p>}
             <div className="actions-primary-rowBKP">
+              <button
+                type="button"
+                className="offline-book-actionBKP"
+                onClick={onSaveOffline}
+                disabled={['checking', 'saving', 'saved'].includes(offlineSaveState)}
+                aria-busy={offlineSaveState === 'saving'}
+                title={offlineSaveState === 'saved' ? 'Available offline' : 'Save for offline reading'}
+              >
+                {offlineSaveState === 'saved' ? <FiCheck aria-hidden="true" /> : <FiDownload aria-hidden="true" />}
+                <span>{offlineSaveState === 'saved' ? 'Available offline' : offlineSaveState === 'saving' ? 'Saving...' : offlineSaveState === 'error' ? 'Retry save' : offlineSaveState === 'checking' ? 'Checking...' : 'Save offline'}</span>
+              </button>
               <button className={`read-book-actionBKP${openingBookId === selectedBook.id ? ' is-openingBKP' : ''}`} onClick={handleReadClick} disabled={openingBookId === selectedBook.id} aria-busy={openingBookId === selectedBook.id} title="Read this book">
                 {openingBookId === selectedBook.id ? (
                   <>

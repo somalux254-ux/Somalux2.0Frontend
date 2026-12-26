@@ -93,5 +93,5 @@ export const makeTitledCoverFallback = (_title, _author) => {
 };
 
 export const makeBookCoverLoadingFallback = () => (
-  `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 840'%3E%3Cdefs%3E%3ClinearGradient id='skeleton' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop stop-color='%23202a35'/%3E%3Cstop offset='.5' stop-color='%23343f4b'/%3E%3Cstop offset='1' stop-color='%23202a35'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='600' height='840' rx='18' fill='%23151d26'/%3E%3Crect x='82' y='255' width='436' height='24' rx='12' fill='url(%23skeleton)'/%3E%3Crect x='132' y='305' width='336' height='18' rx='9' fill='%23ffffff' fill-opacity='.07'/%3E%3C/svg%3E`
+  `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 840'%3E%3Crect width='600' height='840' rx='18' fill='%23151d26'/%3E%3C/svg%3E`
 );

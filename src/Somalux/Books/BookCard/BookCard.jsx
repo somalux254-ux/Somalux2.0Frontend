@@ -40,7 +40,7 @@ export const BookPanelBookCard = ({ book, index = 0, options = {}, onOpen, searc
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ opacity: { duration: 7.2, ease: [0.65, 0, 0.35, 1] } }}
+          transition={{ opacity: { duration: 0.22, ease: 'easeOut' } }}
         >
           <BookCoverImage book={book} className="book-coverBKP" loading={isLeadShelfCover ? 'eager' : 'lazy'} decoding="async" orderedFetch {...coverPriorityProps} />
         </motion.div>
@@ -60,7 +60,7 @@ export const BookPanelBookCard = ({ book, index = 0, options = {}, onOpen, searc
       animate={{ opacity: phase === 'out' ? [1, 0.35] : phase === 'in' ? [0.35, 1] : 1 }}
       exit={{ opacity: 1 }}
       transition={{
-        opacity: { duration: 7.2, ease: [0.65, 0, 0.35, 1] },
+        opacity: { duration: 0.3, ease: 'easeOut' },
         layout: { duration: 0.12, ease: 'linear' },
       }}
       layout={hasAnimatedSlot ? false : 'position'}

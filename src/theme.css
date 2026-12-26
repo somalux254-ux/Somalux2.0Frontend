@@ -288,15 +288,17 @@ table {
   border: 0 !important;
 }
 
-/* Neutral cover loading state: no green placeholder artwork flashes before the real cover. */
+/* Neutral cover loading state: subtle blink only, with no stripes or strong pulsing. */
 .is-loading-cover {
   background: #151d26 !important;
-  animation: cover-loading-pulse 1.25s ease-in-out infinite;
+  opacity: 0.92;
+  filter: none;
+  animation: cover-loading-blink 1.8s ease-in-out infinite;
 }
 
-@keyframes cover-loading-pulse {
-  0%, 100% { opacity: 0.72; filter: brightness(0.9); }
-  50% { opacity: 1; filter: brightness(1.12); }
+@keyframes cover-loading-blink {
+  0%, 100% { opacity: 0.86; }
+  50% { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { BOOKS_PER_PAGE } from '../useBookPanelCatalogue';
-import { preloadBookCoverUrls } from '../../Admin/api';
 
 const getCachedShelf = (key) => {
   try {
@@ -248,11 +247,6 @@ export const useBookPanelSectors = ({
 
     return () => { active = false; };
   }, [mapRowToUi, categoryRefreshVersion]);
-
-  useEffect(() => {
-    const shelfBooks = [...popularBooks, ...recentBooks];
-    if (shelfBooks.length) void preloadBookCoverUrls(shelfBooks);
-  }, [popularBooks, recentBooks]);
 
   const handleLoadMore = async () => {
     if (!hasMore || pageLoading) return;

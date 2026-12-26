@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CURRENTLY_READING_EVENT, CURRENTLY_READING_LIMIT, getCurrentlyReadingBooks, getCurrentlyReadingIds } from '../../../utils/currentlyReadingBooks';
 import { AnimatedBooksShelf } from './AnimatedBooksShelf';
 import './ReadingSection.css';
-import { preloadBookCoverUrls } from '../../Admin/api';
 
 export const ReadingSection = ({ books = [], userId, activeSector = 'all', renderBookCard, fetchBooksByIds }) => {
   const [readingIds, setReadingIds] = useState(() => getCurrentlyReadingIds(userId));
@@ -65,19 +64,6 @@ export const ReadingSection = ({ books = [], userId, activeSector = 'all', rende
     const booksById = new Map([...storedBooks, ...books].map(book => [String(book.id), book]));
     return readingIds.map(id => booksById.get(String(id))).filter(Boolean).slice(0, CURRENTLY_READING_LIMIT);
   }, [books, readingIds, storedBooks]);
-
-  useEffect(() => {
-    if (!userId || !readingIds.length) return undefined;
-
-    const idsToPreload = readingIds.filter(id => !refreshedBookIdsRef.current.has(`${userId}:${id}`));
-    if (idsToPreload.length) {
-      preloadBookCoverUrls(idsToPreload);
-    }
-  }, [readingIds, userId]);
-
-  useEffect(() => {
-    if (storedBooks.length) void preloadBookCoverUrls(storedBooks);
-  }, [storedBooks]);
 
   if (!readingBooks.length) {
     return null;

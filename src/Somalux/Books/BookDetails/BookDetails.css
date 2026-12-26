@@ -148,7 +148,33 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
   box-sizing: border-box;
+}
+
+.offline-book-actionBKP {
+  min-width: 142px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0;
+  padding: 7px 12px;
+  border: 1px solid var(--text-light);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-dark);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.offline-book-actionBKP:disabled {
+  opacity: 0.72;
+  cursor: default;
 }
 
 .read-book-actionBKP {

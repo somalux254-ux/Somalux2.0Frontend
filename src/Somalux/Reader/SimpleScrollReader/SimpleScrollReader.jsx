@@ -235,7 +235,6 @@ const SimpleScrollReader = ({ src, title, author, coverUrl, onClose, onAudioClos
     getPersistentPdfSource(cacheKey, src).then(cachedSource => {
       if (active && cachedSource && cachedSource !== src) setDocumentSource(cachedSource);
     });
-    cachePdfAfterFirstPage(cacheKey, src);
     return () => {
       active = false;
     };

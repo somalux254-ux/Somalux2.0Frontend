@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { preloadBookCoverUrls } from '../Admin/api';
+import { useCallback, useRef, useState } from 'react';
 import { supabase } from './supabaseClient';
 import { booksCache } from '../../utils/cacheManager';
 import { perfOptimizer } from '../../utils/performanceOptimizer';
@@ -15,7 +14,7 @@ const getInitialCachedPage = () => {
   try {
     if (typeof window === 'undefined' || window.localStorage.getItem(PAGE_CACHE_SIZE_KEY) !== PAGE_CACHE_VERSION) return null;
     const cached = JSON.parse(window.localStorage.getItem('books_page_v3_1') || 'null');
-    if (!Array.isArray(cached?.data) || cached.data.length === 0 || !cached.ts || Date.now() - cached.ts > CACHE_TTL_MS) return null;
+    if (!Array.isArray(cached?.data) || cached.data.length === 0 || !cached.ts) return null;
     return cached;
   } catch {
     return null;
@@ -36,7 +35,6 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
   const booksFetchesRef = useRef(new Map());
   const fetchSearchRef = useRef(null);
   const pageCacheReadyRef = useRef(null);
-  const warmedCoverIdsRef = useRef(new Set());
 
   const clearSearchCaches = useCallback(() => {
     try {
@@ -56,10 +54,6 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
       const parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.data) || parsed.data.length === 0 || !parsed.ts) {
         if (parsed) localStorage.removeItem(`books_page_v3_${page}`);
-        return null;
-      }
-      if (Date.now() - parsed.ts > CACHE_TTL_MS) {
-        localStorage.removeItem(`books_page_v3_${page}`);
         return null;
       }
       return parsed;
@@ -83,7 +77,9 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
     try {
       const key = `search_cache_v2_${term.trim().toLowerCase()}_page_${page}`;
       const cached = JSON.parse(localStorage.getItem(key) || 'null');
-      if (!cached?.ts || !Array.isArray(cached.data) || cached.data.length === 0 || Date.now() - cached.ts > CACHE_TTL_MS) {
+      const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      if (!cached?.ts || !Array.isArray(cached.data) || cached.data.length === 0
+        || (!isOffline && Date.now() - cached.ts > CACHE_TTL_MS)) {
         if (cached) localStorage.removeItem(key);
         return null;
       }
@@ -327,16 +323,6 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
       setShowNetworkModal(false);
     }
   }, [categories, getSearchCachedPage, mapRowToUi, setNetworkRetryPage, setSearchCachedPage, setShowNetworkModal]);
-
-  useEffect(() => {
-    const toWarm = books.filter(book => {
-      const id = String(book?.id || '');
-      if (!id || warmedCoverIdsRef.current.has(id)) return false;
-      warmedCoverIdsRef.current.add(id);
-      return true;
-    }).slice(0, 24);
-    if (toWarm.length) void preloadBookCoverUrls(toWarm);
-  }, [books]);
 
   return {
     books,
