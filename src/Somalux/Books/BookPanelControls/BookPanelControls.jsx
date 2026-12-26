@@ -6,9 +6,6 @@ import './BookPanelControls.css';
 export const BookPanelControls = ({
   searchTerm,
   setSearchTerm,
-  loadingUser,
-  user,
-  requireAuth,
   setWelcomeMessage,
   categoryFilterId,
   selectedCategoryName,
@@ -35,12 +32,6 @@ export const BookPanelControls = ({
         value={searchTerm}
         inputMode="search"
         enterKeyHint="search"
-        onFocus={(event) => {
-          if (!loadingUser && !user) {
-            event.currentTarget.blur();
-            requireAuth('search');
-          }
-        }}
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
             event.preventDefault();
@@ -48,7 +39,6 @@ export const BookPanelControls = ({
           }
         }}
         onChange={(event) => {
-          if (!user) return;
           setSearchTerm(event.target.value);
           setWelcomeMessage(false);
         }}

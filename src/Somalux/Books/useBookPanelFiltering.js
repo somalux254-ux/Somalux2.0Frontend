@@ -128,13 +128,15 @@ export const useBookPanelFiltering = ({
 
     if (debouncedSearchTerm) {
       const query = debouncedSearchTerm.toLowerCase();
-      result = result.filter(book => (
-        (book.title || '').toLowerCase().includes(query)
-        || (book.author || '').toLowerCase().includes(query)
-        || (book.description || '').toLowerCase().includes(query)
-        || (book.genre || '').toLowerCase().includes(query)
-        || (categories.find(category => String(category.id) === String(book.categoryId))?.name || '').toLowerCase().includes(query)
-      ));
+      result = result.filter(book => {
+        const category = categories.find(item => String(item.id) === String(book.categoryId));
+        const categoryText = `${category?.name || ''} ${category?.description || ''}`.toLowerCase();
+        return (book.title || '').toLowerCase().includes(query)
+          || (book.author || '').toLowerCase().includes(query)
+          || (book.description || '').toLowerCase().includes(query)
+          || (book.genre || '').toLowerCase().includes(query)
+          || categoryText.includes(query);
+      });
     }
 
     if (activeFilter === 'new') result = result.filter(book => book.newRelease);

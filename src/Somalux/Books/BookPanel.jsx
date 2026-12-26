@@ -99,19 +99,13 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
 
   // ⚡ Debounce search term to avoid excessive filtering on every keystroke
   useEffect(() => {
-    if (!user) {
-      setDebouncedSearchTerm('');
-      setSearchTerm('');
-      return undefined;
-    }
-
     const timer = setTimeout(() => {
       setDebouncedSearchTerm(searchTerm);
       setCurrentPage(1); // Reset to page 1 on search
     }, 300); // 300ms debounce delay
 
     return () => clearTimeout(timer);
-  }, [searchTerm, user, setSearchTerm, setCurrentPage]);
+  }, [searchTerm, setCurrentPage]);
 
   useEffect(() => {
     let mounted = true;
@@ -283,7 +277,6 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
   // Debounced search effect: when searchTerm changes, perform server-side search
   useEffect(() => {
     const term = (searchTerm || '').trim();
-    if (!user) return undefined;
 
     if (!term) {
       // The initial catalogue load already handles an empty search.
@@ -301,7 +294,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
     }, 300);
 
     return () => clearTimeout(id);
-  }, [searchTerm, user, categories, fetchAll, fetchSearch]);
+  }, [searchTerm, categories, fetchAll, fetchSearch]);
 
   const viewBookDetails = async (book) => {
     if (!requireAuth('view')) return;
@@ -588,6 +581,21 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
     return selectedSectorBooks;
   }, [activeSector, gridSortBy, selectedSectorBooks, sectorBookPicks]);
 
+  const searchMatchedSectorIds = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+    if (query.length < 2) return [];
+
+    return visibleSectorCategories
+      .filter(category => populatedSectorIds.has(String(category.id)))
+      .filter(category => `${category.name || ''} ${category.description || ''}`.toLowerCase().includes(query))
+      .map(category => String(category.id));
+  }, [populatedSectorIds, searchTerm, visibleSectorCategories]);
+
+  const handleSearchSectorSelect = sectorId => {
+    setSearchTerm('');
+    handleSectorTabClick(sectorId);
+  };
+
   return (
     <div className={`containerBKP${showAllSectorPage ? ' containerBKP--full-page' : ''}`}>
       <style>{`
@@ -626,9 +634,6 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
       <BookPanelControls
         searchTerm={searchTerm}
         setSearchTerm={setSearchTerm}
-        loadingUser={loadingUser}
-        user={user}
-        requireAuth={requireAuth}
         setWelcomeMessage={setWelcomeMessage}
         categoryFilterId={categoryFilterId}
         selectedCategoryName={selectedCategoryName}
@@ -695,6 +700,8 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
         viewBookDetails={viewBookDetails}
         handleLoadMore={handleLoadMore}
         displayedBooks={displayedBooks}
+        searchMatchedSectorIds={searchMatchedSectorIds}
+        onSearchSectorSelect={handleSearchSectorSelect}
       />
 
       <BookDetails

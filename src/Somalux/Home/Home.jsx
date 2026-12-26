@@ -8,7 +8,7 @@ import bookFooterIcon from '../../Assets/book-footer.svg';
 import './Home.css';
 
 const useBookManagementInteractions = ({ activeTab, isBooksOrExamsPage }) => {
-  const isHeaderHidden = false;
+  const [isHeaderHidden, setIsHeaderHidden] = useState(false);
   const tabContentRef = useRef(null);
   const previousActiveTabRef = useRef(activeTab);
 
@@ -23,6 +23,33 @@ const useBookManagementInteractions = ({ activeTab, isBooksOrExamsPage }) => {
     }
     const root = document.getElementById('root');
     if (root) root.scrollTop = 0;
+  }, [activeTab, isBooksOrExamsPage]);
+
+  useEffect(() => {
+    if (!isBooksOrExamsPage || activeTab !== 'books') {
+      setIsHeaderHidden(false);
+      return;
+    }
+
+    const scrollContainer = document.getElementById('root');
+    if (!scrollContainer) return;
+
+    let previousScrollTop = scrollContainer.scrollTop;
+    const handleScroll = () => {
+      const currentScrollTop = scrollContainer.scrollTop;
+      const scrollDelta = currentScrollTop - previousScrollTop;
+
+      if (currentScrollTop <= 24) {
+        setIsHeaderHidden(false);
+      } else if (Math.abs(scrollDelta) > 6) {
+        setIsHeaderHidden(scrollDelta > 0);
+      }
+
+      previousScrollTop = currentScrollTop;
+    };
+
+    scrollContainer.addEventListener('scroll', handleScroll, { passive: true });
+    return () => scrollContainer.removeEventListener('scroll', handleScroll);
   }, [activeTab, isBooksOrExamsPage]);
 
   useEffect(() => {

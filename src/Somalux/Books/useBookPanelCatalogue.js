@@ -283,9 +283,10 @@ export const useBookPanelCatalogue = ({ categories, setNetworkRetryPage, setShow
       const from = (page - 1) * BOOKS_PER_PAGE;
       const to = from + BOOKS_PER_PAGE - 1;
       const query = term.trim();
+      const normalizedQuery = query.toLowerCase();
       const fields = 'id, title, author, description, category_id, year, language, isbn, cover_image_url, file_url, created_at, downloads_count, pages, publisher, rating, rating_count';
       const categoryIds = categories
-        .filter(category => (category.name || '').toLowerCase().includes(query.toLowerCase()))
+        .filter(category => `${category.name || ''} ${category.description || ''}`.toLowerCase().includes(normalizedQuery))
         .map(category => category.id);
       const endRange = to + 1;
 

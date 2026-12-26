@@ -44,6 +44,8 @@ export const BookPanelSectorContent = ({
   viewBookDetails,
   handleLoadMore,
   displayedBooks,
+  searchMatchedSectorIds = [],
+  onSearchSectorSelect,
 }) => (
   shelfView ? (
     <div className="book-sector-viewBKP">
@@ -127,6 +129,30 @@ export const BookPanelSectorContent = ({
       )}
     </div>
   ) : (
-    <div className="gridBKP"><AnimatePresence initial={false}>{displayedBooks.map(renderBookCard)}</AnimatePresence></div>
+    <div className="book-sector-viewBKP">
+      {searchMatchedSectorIds.length > 0 && (
+        <>
+          <DisplayBooks books={books} />
+          <div className="book-sector-tab-rowBKP">
+            <div className="book-sector-tabsBKP" role="group" aria-label="Matching book sectors">
+              {categories
+                .filter(category => searchMatchedSectorIds.includes(String(category.id)))
+                .map(category => (
+                  <button
+                    key={category.id}
+                    type="button"
+                    className="activeBKP search-matchBKP"
+                    aria-pressed="true"
+                    onClick={() => onSearchSectorSelect?.(String(category.id))}
+                  >
+                    {category.name}
+                  </button>
+                ))}
+            </div>
+          </div>
+        </>
+      )}
+      <div className="gridBKP"><AnimatePresence initial={false}>{displayedBooks.map(renderBookCard)}</AnimatePresence></div>
+    </div>
   )
 );

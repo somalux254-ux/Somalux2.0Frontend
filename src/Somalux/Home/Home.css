@@ -184,11 +184,11 @@ body.book-page-no-scrollbar::-webkit-scrollbar {
   height: var(--library-header-height);
   min-height: var(--library-header-height);
   margin: 0;
-  padding: 0 clamp(16px, 3vw, 32px);
+  padding: 0 clamp(10px, 1.5vw, 20px);
   border-radius: 0 0 12px 12px;
   overflow: visible;
   background: var(--bg-card);
-  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
   will-change: transform;
   backface-visibility: hidden;
 }
@@ -425,6 +425,12 @@ body.book-page-no-scrollbar::-webkit-scrollbar {
   box-shadow: none;
 }
 
+.book-management .header-search-input::placeholder {
+  color: var(--text-light, #8696a0);
+  font-size: 13px;
+  opacity: 1;
+}
+
 .header-search-end-icon {
   position: absolute;
   top: 50%;
@@ -509,13 +515,23 @@ body.book-page-no-scrollbar::-webkit-scrollbar {
 
 .book-management .book-management-system-button,
 .book-management .book-management-system-button:hover,
-.book-management .book-management-system-button:focus-visible,
+.book-management .book-management-system-button:focus-visible {
+  background: rgba(112, 173, 187, 0.18) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
 .book-management .chrome-profile .profile-trigger,
 .book-management .chrome-profile .profile-trigger:hover,
 .book-management .chrome-profile .profile-trigger:focus-visible {
-  background: transparent !important;
+  background: rgba(112, 173, 187, 0.12) !important;
   border: 0 !important;
   box-shadow: none !important;
+}
+
+.book-management .chrome-profile .profile-placeholder--34 {
+  background: rgba(112, 173, 187, 0.26);
+  border: 1px solid rgba(112, 173, 187, 0.34);
 }
 
 /* ================= HEADER ================= */
@@ -734,13 +750,23 @@ body.book-page-no-scrollbar::-webkit-scrollbar {
 
 .book-management .book-management-system-button,
 .book-management .book-management-system-button:hover,
-.book-management .book-management-system-button:focus-visible,
+.book-management .book-management-system-button:focus-visible {
+  background: rgba(112, 173, 187, 0.18) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
 .book-management .chrome-profile .profile-trigger,
 .book-management .chrome-profile .profile-trigger:hover,
 .book-management .chrome-profile .profile-trigger:focus-visible {
-  background: transparent !important;
+  background: rgba(112, 173, 187, 0.12) !important;
   border: 0 !important;
   box-shadow: none !important;
+}
+
+.book-management .chrome-profile .profile-placeholder--34 {
+  background: rgba(112, 173, 187, 0.26);
+  border: 1px solid rgba(112, 173, 187, 0.34);
 }
 
 /* ================= HEADER ================= */
@@ -1634,6 +1660,23 @@ html:not(.web-platform) .book-management .tools-scroll-container-convert {
   justify-self: end !important;
 }
 
+.book-management.header-hidden .book-management-header {
+  transform: translateY(-8px) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.book-management .book-management-system-button {
+  flex-basis: 36px;
+  width: 36px;
+  height: 36px;
+}
+
+.book-management .book-management-system-button img {
+  width: 30px;
+  height: 30px;
+}
+
 /* Move tabs a little farther toward the pill edges. */
 .book-management .tools-scroll-container-convert .tool-group-convert {
   gap: 38px !important;
@@ -1790,4 +1833,16 @@ html:not(.web-platform) .book-management .tools-scroll-container-convert {
 
 .book-management .tools-scroll-container-convert .tool-button-convert:nth-child(2) {
   justify-self: end !important;
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .book-management .tools-scroll-container-convert {
+    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease !important;
+  }
+
+  .book-management.header-hidden .tools-scroll-container-convert {
+    transform: translateY(8px) !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
 }
