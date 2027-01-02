@@ -767,6 +767,18 @@
   flex: 0 0 auto;
 }
 
+.settings-privacy-policy-page .settings-stp-page-header {
+  padding-top: 0;
+}
+
+.settings-user-agreement-page .settings-stp-page-header {
+  padding-top: 0;
+}
+
+.settings-usage-policy-page .settings-stp-page-header {
+  padding-top: 0;
+}
+
 .settings-agreement-content,
 .settings-agreement-fullpage {
   min-width: 0;
@@ -801,12 +813,17 @@
 }
 
 .settings-user-agreement-page .agreement-text section,
-.settings-user-agreement-page .agreement-text details,
+.settings-user-agreement-page .agreement-text details {
+  border: 0 !important;
+  border-radius: 0 !important;
+  border-bottom: 1px solid var(--border-muted) !important;
+  background: transparent !important;
+}
+
 .settings-privacy-policy-page .agreement-text details,
 .settings-usage-policy-page .agreement-text details {
   border: 0 !important;
   border-radius: 0 !important;
-  border-bottom: 1px solid var(--border-muted) !important;
   background: transparent !important;
 }
 

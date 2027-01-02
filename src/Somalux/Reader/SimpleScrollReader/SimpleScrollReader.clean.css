@@ -1,0 +1,460 @@
+/* Clean standalone stylesheet for the simple PDF reader. */
+:root {
+  --ssr-bg: #0b1216;
+  --ssr-panel: #111a20;
+  --ssr-border: rgba(255, 255, 255, 0.12);
+  --ssr-text: #eef2f5;
+  --ssr-muted: #9ba6b1;
+  --ssr-green: #10b981;
+}
+
+.ssr-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #000;
+  color: var(--ssr-text);
+}
+
+.ssr-container {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #000;
+}
+
+.ssr-header {
+  position: relative;
+  z-index: 30;
+  height: 56px;
+  min-height: 56px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 16px;
+  background: #000 !important;
+  border-bottom: 1px solid var(--ssr-border);
+  flex-shrink: 0;
+}
+
+.ssr-title-section {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ssr-title-line {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ssr-title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ssr-text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ssr-author {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--ssr-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ssr-top-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ssr-icon-btn,
+.ssr-close-corner-btn {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--ssr-text);
+  background: transparent;
+  cursor: pointer;
+}
+
+.ssr-icon-btn.active {
+  color: var(--ssr-green);
+}
+
+.ssr-audio-controls-group,
+.ssr-mobile-controls-wrapper {
+  display: flex;
+  align-items: center;
+}
+
+.ssr-page-indicator {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--ssr-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ssr-zoom-indicator {
+  display: none;
+}
+
+.ssr-main-content {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  display: flex;
+  overflow: hidden;
+  background: #000;
+}
+
+.ssr-scroll-area {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+  background: #000;
+}
+
+.ssr-document {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: center top;
+}
+
+.ssr-page {
+  width: max-content;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto 8px;
+  display: block;
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+  border: 0;
+  border-radius: 2px;
+  box-sizing: border-box;
+}
+
+.ssr-page canvas,
+.react-pdf__Page,
+.react-pdf__Page__canvas {
+  max-width: 100%;
+  height: auto !important;
+  display: block;
+  margin: 0 auto;
+}
+
+.ssr-page-placeholder {
+  width: min(720px, calc(100vw - 24px));
+  min-height: 560px;
+  background: #dfe7e5;
+}
+
+.react-pdf__Page__textContent {
+  user-select: text;
+  position: relative;
+  z-index: 10;
+}
+
+.ssr-loading,
+.ssr-error {
+  min-height: 180px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ssr-muted);
+}
+
+.ssr-instant-preview,
+.ssr-cover-opening {
+  width: min(720px, calc(100% - 24px));
+  margin: 12px auto;
+  box-sizing: border-box;
+  background: #fff;
+  color: #1b282d;
+}
+
+.ssr-cover-opening {
+  min-height: 520px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ssr-cover-opening__image {
+  max-width: 100%;
+  max-height: calc(100dvh - 180px);
+  object-fit: contain;
+}
+
+.ssr-cover-opening__title {
+  margin-top: 12px;
+  font-weight: 700;
+}
+
+.ssr-instant-preview {
+  min-height: 520px;
+  padding: 18px;
+}
+
+.ssr-instant-preview__bar {
+  width: 100%;
+  height: 5px;
+  margin-bottom: 18px;
+  background: #dfe8e6;
+}
+
+.ssr-instant-preview__title {
+  margin-bottom: 28px;
+  font-weight: 700;
+}
+
+.ssr-instant-preview__page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ssr-instant-preview__line {
+  width: 100%;
+  height: 10px;
+  background: #edf2f1;
+}
+
+.ssr-instant-preview__line--short { width: 72%; }
+.ssr-instant-preview__line--medium { width: 84%; }
+
+/* Desktop Pages sidebar */
+.ssr-toc-sidebar {
+  width: 220px;
+  min-width: 220px;
+  min-height: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--ssr-panel);
+  border-right: 1px solid var(--ssr-border);
+}
+
+.ssr-toc-header {
+  height: 46px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--ssr-border);
+}
+
+.ssr-toc-header h3 {
+  margin: 0;
+  color: var(--ssr-green);
+  font-size: 13px;
+  text-transform: uppercase;
+}
+
+.ssr-toc-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ssr-toc-item,
+.ssr-bookmark-item {
+  min-height: 38px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  color: var(--ssr-text);
+  cursor: pointer;
+  border-left: 3px solid transparent;
+}
+
+.ssr-toc-item.active,
+.ssr-bookmark-item.active {
+  color: var(--ssr-green);
+  background: rgba(16, 185, 129, 0.12);
+  border-left-color: var(--ssr-green);
+}
+
+.ssr-toc-page {
+  min-width: 28px;
+  text-align: right;
+}
+
+.ssr-bookmarks-section {
+  border-bottom: 1px solid var(--ssr-border);
+}
+
+.ssr-bookmarks-title {
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+}
+
+.ssr-bookmark-export-btn,
+.ssr-bookmark-summary,
+.ssr-bookmark-remove {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.ssr-bookmark-spacer {
+  flex: 1;
+}
+
+.ssr-floating-bookmarks-btn {
+  position: fixed;
+  right: 16px;
+  bottom: 18px;
+  z-index: 50;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--ssr-green);
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.ssr-bookmarks-badge {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10px;
+}
+
+@media (max-width: 768px) {
+  .ssr-header {
+    height: 52px;
+    min-height: 52px;
+    padding: env(safe-area-inset-top) 8px 4px;
+  }
+
+  .ssr-title {
+    font-size: 13px;
+  }
+
+  .ssr-author {
+    display: none;
+  }
+
+  .ssr-bookmark-btn-desktop,
+  .ssr-bookmark-btn-mobile,
+  .ssr-toc-toggle,
+  .ssr-toc-sidebar,
+  .ssr-mobile-controls-wrapper {
+    display: none !important;
+  }
+
+  .ssr-main-content {
+    display: block;
+  }
+
+  .ssr-scroll-area {
+    display: block !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: contain;
+    touch-action: pan-y;
+    scroll-behavior: auto;
+  }
+
+  .ssr-document,
+  .zoom-clarity,
+  .zoom-clarity > div {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .ssr-page {
+    width: calc(100vw - 2px) !important;
+    max-width: calc(100vw - 2px) !important;
+    min-width: 0 !important;
+    min-height: 100px;
+    margin: 0 auto !important;
+  }
+
+  .react-pdf__Page,
+  .react-pdf__Page__canvas {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .react-pdf__Page__canvas {
+    height: auto !important;
+  }
+
+  .ssr-page-placeholder {
+    width: calc(100vw - 2px) !important;
+  }
+}
+
+@media (max-height: 500px) and (max-width: 900px) {
+  .ssr-header {
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .ssr-scroll-area {
+    padding-top: 0;
+  }
+}

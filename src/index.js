@@ -1,43 +1,43 @@
 // index.js
-import React, { useEffect } from 'react';
+import React, { useLayoutEffect } from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-
-// 🔧 CRITICAL: Initialize PDF worker FIRST before any other imports
-import './pdfConfig.js';
-
+import { lazy, Suspense } from 'react';
 import { SomaLux } from './SomaLux';
-import SpeedTracker from './SpeedTracker';
-import { prewarmGoogleSignIn } from './auth/AuthModal';
-import { supabase } from './Somalux/Books/supabaseClient';
-import { captureOAuthTokensFromUrl, handleOAuthCallback } from './auth/oauthHandler';
+import { initializeTheme } from './theme';
+
 import { handleSubscriptionBack } from './Somalux/Subscriptions/backNavigation';
 import { runBackAction } from './Somalux/Services/backNavigation';
-import { initializeTheme } from './theme';
-import { initializeOtaUpdates } from './ota';
 import './theme.css';
-import { registerServiceWorker } from './utils/serviceWorkerManager';
+
+const SpeedTracker = lazy(() => import('./SpeedTracker'));
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
-
-initializeOtaUpdates();
-captureOAuthTokensFromUrl();
-prewarmGoogleSignIn();
-
-const hydrateAuthSession = async () => {
-  try {
-    await handleOAuthCallback(supabase);
-  } catch {
-  }
-};
-
-hydrateAuthSession();
-const removeThemeListener = initializeTheme();
+initializeTheme();
 
 const AppEntry = () => {
-  useEffect(() => {
+  useLayoutEffect(() => {
      document.documentElement.classList.toggle('web-platform', !Capacitor.isNativePlatform());
+
+    const initializeOptionalServices = () => {
+      import('./ota').then(({ initializeOtaUpdates }) => initializeOtaUpdates()).catch(() => {});
+      import('./auth/AuthModal').then(({ prewarmGoogleSignIn }) => prewarmGoogleSignIn()).catch(() => {});
+      import('./auth/oauthHandler').then(async ({ captureOAuthTokensFromUrl, handleOAuthCallback }) => {
+        captureOAuthTokensFromUrl();
+        const { supabase } = await import('./Somalux/Books/supabaseClient');
+        await handleOAuthCallback(supabase);
+      }).catch(() => {});
+      if ('serviceWorker' in navigator && !Capacitor.isNativePlatform()) {
+        import('./utils/serviceWorkerManager').then(({ registerServiceWorker }) =>
+          registerServiceWorker().catch(() => {})
+        ).catch(() => {});
+      }
+    };
+
+    const idleCallback = window.requestIdleCallback;
+    if (idleCallback) idleCallback(initializeOptionalServices, { timeout: 1500 });
+    else window.setTimeout(initializeOptionalServices, 0);
 
     if (!Capacitor.isNativePlatform()) return undefined;
 
@@ -59,17 +59,8 @@ const AppEntry = () => {
   }, []);
 
   return window.location.pathname === '/speed'
-    ? <SpeedTracker />
+    ? <Suspense fallback={null}><SpeedTracker /></Suspense>
     : <SomaLux />;
 };
 
 root.render(<AppEntry />);
-
-window.addEventListener('beforeunload', removeThemeListener, { once: true });
-
-// Register caching on web while native apps use OTA/updater paths.
-if ('serviceWorker' in navigator && !Capacitor.isNativePlatform()) {
-  window.addEventListener('load', () => {
-    registerServiceWorker().catch(() => {});
-  }, { once: true });
-}

@@ -52,7 +52,7 @@
 .modal-headerBKP p {
   margin: 0.25rem 0 0;
   color: var(--text-light);
-  font-size: 0.9rem;
+  font-size: 0.82rem;
   line-height: 1.25;
 }
 
@@ -147,34 +147,78 @@
   min-height: 44px;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   gap: 0.6rem;
   flex-wrap: wrap;
   box-sizing: border-box;
 }
 
-.offline-book-actionBKP {
+.offline-book-statusBKP {
   min-width: 142px;
   min-height: 40px;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 7px;
-  margin: 0;
+  margin: 0 auto 0 0;
   padding: 7px 12px;
-  border: 1px solid var(--text-light);
-  border-radius: 999px;
-  background: transparent;
   color: var(--text-dark);
-  font-size: 0.9rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1;
-  cursor: pointer;
 }
 
-.offline-book-actionBKP:disabled {
-  opacity: 0.72;
-  cursor: default;
+.offline-book-statusBKP svg {
+  width: 12px;
+  height: 12px;
+}
+
+.offline-status-checkBKP {
+  color: #22c55e;
+}
+
+.offline-book-statusBKP.is-savedBKP {
+  color: #22c55e;
+}
+
+.offline-book-statusBKP.has-errorBKP {
+  color: #dc2626;
+}
+
+.offline-status-dotsBKP {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.offline-status-dotsBKP i {
+  width: 3px;
+  height: 3px;
+  flex: 0 0 3px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.3;
+  animation: offline-status-pulseBKP 900ms ease-in-out infinite;
+}
+
+.offline-status-dotsBKP i:nth-child(2) {
+  animation-delay: -600ms;
+}
+
+.offline-status-dotsBKP i:nth-child(3) {
+  animation-delay: -300ms;
+}
+
+@keyframes offline-status-pulseBKP {
+  0%, 100% { opacity: 0.3; }
+  8%, 20% { opacity: 0.62; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .offline-status-dotsBKP i {
+    animation: none;
+    opacity: 0.45;
+  }
 }
 
 .read-book-actionBKP {
@@ -189,9 +233,9 @@
   border-radius: 999px;
   background: #22c55e;
   background-color: #22c55e;
-  color: #fff;
-  font-size: 1rem;
-  font-weight: 800;
+  color: #000;
+  font-size: 1.05rem;
+  font-weight: 900;
   line-height: 1;
   cursor: pointer;
   gap: 7px;
@@ -268,7 +312,7 @@
 .modal-contentBKP .read-book-actionBKP:hover,
 .modal-contentBKP .read-book-actionBKP:focus,
 .modal-contentBKP .read-book-actionBKP:active {
-  color: #ffffff !important;
+  color: #000000 !important;
 }
 
 .modal-contentBKP .actions-primary-rowBKP .read-book-actionBKP,
@@ -278,7 +322,7 @@
   background: #22c55e !important;
   background-color: #22c55e !important;
   border: none !important;
-  color: #ffffff !important;
+  color: #000000 !important;
 }
 
 .modal-contentBKP .actions-primary-rowBKP .read-book-actionBKP:hover,

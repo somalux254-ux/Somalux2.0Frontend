@@ -1,11 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { BookPanel } from "../Books/BookPanel";
-import { PaperPanel } from "../PastPapers/Pastpapers";
-import { Profile } from '../UserProfile/Profile';
 import { FiX, FiFileText } from 'react-icons/fi';
 import bookFooterIcon from '../../Assets/book-footer.svg';
 import './Home.css';
+
+const BookPanel = React.lazy(() => import('../Books/BookPanel').then(({ BookPanel: component }) => ({ default: component })));
+const PaperPanel = React.lazy(() => import('../PastPapers/Pastpapers').then(({ PaperPanel: component }) => ({ default: component })));
+const Profile = React.lazy(() => import('../UserProfile/Profile').then(({ Profile: component }) => ({ default: component })));
 
 const useBookManagementInteractions = ({ activeTab, isBooksOrExamsPage }) => {
   const [isHeaderHidden, setIsHeaderHidden] = useState(false);
@@ -97,6 +98,10 @@ export const BookManagement = () => {
   const isBooksOrExamsPage = /^\/BookManagement(?:\/pastpapers)?\/?$/i.test(location.pathname);
   const { isHeaderHidden, tabContentRef } = useBookManagementInteractions({ activeTab, isBooksOrExamsPage });
 
+  useLayoutEffect(() => {
+    window.NativeSplash?.hide();
+  }, []);
+
   // Detect active text input and viewport shrink so the bottom tabs hide while the mobile keyboard is open.
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -133,14 +138,14 @@ export const BookManagement = () => {
       switch (activeTab) {
         case 'pastpapers':
           return (
-            <React.Suspense fallback={<div style={{ padding: '20px', color: '#888' }}>Loading Past Papers...</div>}>
+            <React.Suspense fallback={null}>
               <PaperPanel headerSearchTerm={headerSearchTerm} onHeaderSearchChange={setHeaderSearchTerm} />
             </React.Suspense>
           );
         case 'books':
         default:
           return (
-            <React.Suspense fallback={<div style={{ padding: '20px', color: '#888' }}>Loading Books...</div>}>
+            <React.Suspense fallback={null}>
               <BookPanel
                 headerSearchTerm={headerSearchTerm}
                 onHeaderSearchChange={setHeaderSearchTerm}
@@ -224,7 +229,7 @@ export const BookManagement = () => {
               </div>
             {/* Reusable Profile component */}
             <div className="book-management-profile-actions">
-              <Profile />
+              <React.Suspense fallback={null}><Profile /></React.Suspense>
             </div>
           </div>
       </div>

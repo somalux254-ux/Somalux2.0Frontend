@@ -300,6 +300,7 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
     if (!requireAuth('view')) return;
     setSelectedBook(book);
     setReaderOpenError('');
+    setOfflineSaveState('checking');
     setOfflineSaveError('');
     setWelcomeMessage(false);
 
@@ -314,16 +315,43 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
     }
 
     let active = true;
+    let hideTimer;
     setOfflineSaveState('checking');
-    getCachedPersistentPdfSource(`book:${selectedBook.id}`)
-      .then(url => {
-        if (active) setOfflineSaveState(url ? 'saved' : 'ready');
-      })
-      .catch(() => {
-        if (active) setOfflineSaveState('ready');
-      });
+    const bookId = selectedBook.id;
+    const cacheKey = `book:${bookId}`;
+    const showSavedStatus = () => {
+      setOfflineSaveState('saved');
+      hideTimer = window.setTimeout(() => {
+        if (active) setOfflineSaveState('hidden');
+      }, 4000);
+    };
 
-    return () => { active = false; };
+    (async () => {
+      try {
+        const cachedUrl = await getCachedPersistentPdfSource(cacheKey);
+        if (!active) return;
+        if (cachedUrl) {
+          showSavedStatus();
+          return;
+        }
+
+        setOfflineSaveState('saving');
+        setOfflineSaveError('');
+        const signedUrl = await getBookSignedUrl(bookId);
+        const saved = await savePersistentPdf(cacheKey, signedUrl);
+        if (!saved) throw new Error('Offline storage is unavailable on this device');
+        if (active) showSavedStatus();
+      } catch (error) {
+        if (!active) return;
+        setOfflineSaveState('error');
+        setOfflineSaveError(error.message || 'Could not save this book offline');
+      }
+    })();
+
+    return () => {
+      active = false;
+      if (hideTimer) clearTimeout(hideTimer);
+    };
   }, [selectedBook?.id]);
 
   const toggleFilters = () => {
@@ -358,23 +386,6 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
       return false;
     }
     return true;
-  };
-
-  const handleSaveBookOffline = async () => {
-    const book = selectedBook;
-    if (!book?.id || !requireAuth('download')) return;
-
-    setOfflineSaveState('saving');
-    setOfflineSaveError('');
-    try {
-      const signedUrl = await getBookSignedUrl(book.id);
-      const saved = await savePersistentPdf(`book:${book.id}`, signedUrl);
-      if (!saved) throw new Error('Offline storage is unavailable on this device');
-      setOfflineSaveState('saved');
-    } catch (error) {
-      setOfflineSaveState('error');
-      setOfflineSaveError(error.message || 'Could not save this book offline');
-    }
   };
 
   const {
@@ -714,7 +725,6 @@ export const BookPanel = ({ demoMode = false, headerSearchTerm, onHeaderSearchCh
         readerOpenError={readerOpenError}
         offlineSaveState={offlineSaveState}
         offlineSaveError={offlineSaveError}
-        onSaveOffline={handleSaveBookOffline}
         showAuthModal={showAuthModal}
         setShowAuthModal={setShowAuthModal}
         authAction={authAction}

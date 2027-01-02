@@ -39,6 +39,7 @@ try {
   run(process.execPath, ['scripts/android-sdk.js']);
   run(isWindows ? 'npm.cmd' : 'npm', ['run', 'build']);
   run(isWindows ? 'npx.cmd' : 'npx', ['cap', 'sync', 'android']);
+  run(process.execPath, ['scripts/sync-android-icons.js']);
   run(process.execPath, ['scripts/release/publish-ota-bundle.js']);
 } catch (error) {
   console.error(`Android build preparation failed: ${error.message}`);

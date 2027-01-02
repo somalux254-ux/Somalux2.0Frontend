@@ -1,5 +1,8 @@
-import React, { createContext, useContext, useState } from 'react';
-import SimpleScrollReader from '../Reader/SimpleScrollReader/SimpleScrollReader';
+import React, { createContext, lazy, Suspense, useContext, useState } from 'react';
+
+const SimpleScrollReader = lazy(() => import('../../pdfConfig.js').then(() =>
+  import('../Reader/SimpleScrollReader/SimpleScrollReader')
+));
 
 const ReaderAudioContext = createContext(null);
 
@@ -29,6 +32,7 @@ export const ReaderAudioProvider = ({ children }) => {
     <ReaderAudioContext.Provider value={{ openReader, closeReaderView, isReaderOpen, openBookDetails }}>
       {children}
       {readerBook && (
+        <Suspense fallback={null}>
         <SimpleScrollReader
           src={readerBook.downloadUrl}
           readerClassName="ssr-book-reader"
@@ -42,6 +46,7 @@ export const ReaderAudioProvider = ({ children }) => {
           onAudioClose={closeReaderAudio}
           onOpenBookDetails={openBookDetails}
         />
+        </Suspense>
       )}
     </ReaderAudioContext.Provider>
   );

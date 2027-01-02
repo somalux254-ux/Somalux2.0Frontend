@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const http = require('http');
+const net = require('net');
 const os = require('os');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
@@ -23,7 +24,201 @@ const frontendStdoutPath = path.join(logDirectory, 'frontend.stdout.log');
 const frontendStderrPath = path.join(logDirectory, 'frontend.stderr.log');
 const logPath = path.join(logDirectory, 'android-tools.log');
 fs.mkdirSync(logDirectory, { recursive: true });
-const logStream = logPath ? fs.createWriteStream(logPath, { flags: 'w' }) : null;
+const instanceLockPath = path.join(logDirectory, 'android-debug-live.pid');
+let hasInstanceLock = false;
+let logStream = null;
+const activeCommandChildren = new Set();
+
+function isProcessRunning(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
+function findExistingRunnerPids() {
+  const isWindows = process.platform === 'win32';
+  const command = isWindows ? 'powershell.exe' : 'ps';
+  const args = isWindows
+    ? ['-NoProfile', '-NonInteractive', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne ${process.pid} -and $_.CommandLine -match 'scripts[\\/]debug[\\/]android-debug-live\.js' } | ForEach-Object { $_.ProcessId }`]
+    : ['-eo', 'pid=,args='];
+  const result = spawnSync(command, args, { encoding: 'utf8', windowsHide: true });
+  if (result.error || result.status !== 0) return [];
+  const runnerPattern = /scripts[\\/]debug[\\/]android-debug-live\.js(?:\s|$)/i;
+  return (result.stdout || '').split(/\r?\n/).flatMap((line) => {
+    if (isWindows) {
+      const pid = Number(line.trim());
+      return Number.isInteger(pid) && pid !== process.pid ? [pid] : [];
+    }
+    const match = line.trim().match(/^(\d+)\s+(.+)$/);
+    return match && Number(match[1]) !== process.pid && runnerPattern.test(match[2])
+      ? [Number(match[1])]
+      : [];
+  });
+}
+
+function findDescendantPids(rootPid) {
+  const isWindows = process.platform === 'win32';
+  const command = isWindows ? 'powershell.exe' : 'ps';
+  const args = isWindows
+    ? ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId),$($_.ParentProcessId)" }']
+    : ['-eo', 'pid=,ppid='];
+  const result = spawnSync(command, args, { encoding: 'utf8', windowsHide: true });
+  if (result.error || result.status !== 0) return [];
+  const parents = new Map();
+  for (const line of (result.stdout || '').split(/\r?\n/)) {
+    const match = line.trim().match(/^(\d+)[,\s]+(\d+)$/);
+    if (match) parents.set(Number(match[1]), Number(match[2]));
+  }
+  const descendants = [];
+  const pending = [rootPid];
+  while (pending.length) {
+    const parentPid = pending.pop();
+    for (const [pid, currentParentPid] of parents) {
+      if (currentParentPid === parentPid && !descendants.includes(pid)) {
+        descendants.push(pid);
+        pending.push(pid);
+      }
+    }
+  }
+  return descendants.reverse();
+}
+
+async function stopPreviousRunner(pid) {
+  if (!findExistingRunnerPids().includes(pid)) return;
+  console.log(`Stopping previous SomaLux Android live-debug runner (PID ${pid})...`);
+  for (const childPid of findDescendantPids(pid)) {
+    try {
+      process.kill(childPid, 'SIGTERM');
+    } catch (error) {
+      if (error.code !== 'ESRCH') throw error;
+    }
+  }
+  try {
+    process.kill(pid, 'SIGTERM');
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
+
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline && findExistingRunnerPids().includes(pid)) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  if (findExistingRunnerPids().includes(pid)) {
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch (error) {
+      if (error.code !== 'ESRCH') throw error;
+    }
+    const forceDeadline = Date.now() + 2000;
+    while (Date.now() < forceDeadline && findExistingRunnerPids().includes(pid)) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    if (findExistingRunnerPids().includes(pid)) {
+      throw new Error(`Could not stop the previous Android live-debug runner (PID ${pid}).`);
+    }
+  }
+}
+
+function registerInstanceLockCleanup() {
+  process.once('exit', () => {
+    try {
+      if (Number(fs.readFileSync(instanceLockPath, 'utf8').trim()) === process.pid) {
+        fs.unlinkSync(instanceLockPath);
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT') console.error(`Could not remove Android live-debug lock: ${error.message}`);
+    }
+  });
+}
+
+function assertInstanceLockOwnership() {
+  let ownerPid;
+  try {
+    ownerPid = Number(fs.readFileSync(instanceLockPath, 'utf8').trim());
+  } catch {
+    ownerPid = NaN;
+  }
+  if (stoppingServers || ownerPid !== process.pid) {
+    throw new Error('This startup was replaced by a newer npm start.');
+  }
+}
+
+async function acquireInstanceLock() {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      fs.writeFileSync(instanceLockPath, `${process.pid}\n`, { flag: 'wx' });
+      hasInstanceLock = true;
+      registerInstanceLockCleanup();
+      break;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      let lockContents;
+      let existingPid;
+      try {
+        lockContents = fs.readFileSync(instanceLockPath, 'utf8');
+      } catch (readError) {
+        if (readError.code === 'ENOENT') continue;
+        throw readError;
+      }
+      existingPid = Number(lockContents.trim());
+      if (isProcessRunning(existingPid)) {
+        if (!findExistingRunnerPids().includes(existingPid)) {
+          throw new Error(`The Android live-debug lock belongs to another process (PID ${existingPid}); it was not stopped.`);
+        }
+        await stopPreviousRunner(existingPid);
+      }
+      try {
+        if (fs.readFileSync(instanceLockPath, 'utf8') === lockContents) {
+          fs.unlinkSync(instanceLockPath);
+        }
+      } catch (unlinkError) {
+        if (unlinkError.code !== 'ENOENT') throw unlinkError;
+      }
+    }
+  }
+  if (!hasInstanceLock) throw new Error('Could not acquire the SomaLux Android live-debug startup lock.');
+
+  for (const pid of findExistingRunnerPids()) {
+    await stopPreviousRunner(pid);
+  }
+  await waitForPreviousServersToStop();
+  assertInstanceLockOwnership();
+}
+
+async function waitForPreviousServersToStop() {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const [frontend, backend] = await Promise.all([
+      isPortOpen(frontendPort),
+      isPortOpen(backendPort),
+    ]);
+    if (!frontend && !backend) return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`The previous SomaLux servers did not release ports ${frontendPort} and ${backendPort}.`);
+}
+
+function isPortOpen(port) {
+  return new Promise((resolve) => {
+    const socket = net.createConnection({ host: '127.0.0.1', port });
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once('error', () => resolve(false));
+    socket.setTimeout(1000, () => {
+      socket.destroy();
+      resolve(false);
+    });
+  });
+}
+
+function initializeLogStream() {
+  if (logPath) logStream = fs.createWriteStream(logPath, { flags: 'w' });
+}
 
 const colors = {
   reset: '\u001b[0m',
@@ -347,6 +542,7 @@ function run(command, args, options = {}) {
       windowsHide: true,
       windowsVerbatimArguments: isWindows,
     });
+    activeCommandChildren.add(child);
     let stdout = '';
     let stderr = '';
     let spawnError = null;
@@ -398,6 +594,7 @@ function run(command, args, options = {}) {
     });
     child.once('error', (error) => { spawnError = error; });
     child.once('close', (exitCode) => {
+      activeCommandChildren.delete(child);
       if (heartbeat) clearInterval(heartbeat);
       trackGradleTasks(Buffer.from('\n'));
       if (spawnError || exitCode !== 0) {
@@ -473,6 +670,7 @@ let backendServer = null;
 let backendRestartTimer = null;
 let backendRestartAttempts = 0;
 let stoppingServers = false;
+let reactMonitor = null;
 
 function spawnServer(command, args, options = {}) {
   const logFlags = options.appendLogs ? 'a' : 'w';
@@ -531,12 +729,19 @@ function startBackendServer(appendLogs = false) {
 
 function stopServers() {
   stoppingServers = true;
+  if (reactMonitor) {
+    clearInterval(reactMonitor);
+    reactMonitor = null;
+  }
   if (backendRestartTimer) {
     clearTimeout(backendRestartTimer);
     backendRestartTimer = null;
   }
   for (const server of [frontendServer, backendServer]) {
     if (server && !server.killed) server.kill('SIGTERM');
+  }
+  for (const child of activeCommandChildren) {
+    if (!child.killed) child.kill('SIGTERM');
   }
 }
 
@@ -630,6 +835,10 @@ async function main() {
     env: syncEnv,
     label: 'Capacitor sync',
   });
+  await run(process.execPath, [path.join(projectRoot, 'scripts', 'sync-android-icons.js')], {
+    env: syncEnv,
+    label: 'Android launcher icon sync',
+  });
 
   const generatedConfigPath = path.join(androidRoot, 'app', 'src', 'main', 'assets', 'capacitor.config.json');
   const generatedConfig = JSON.parse(fs.readFileSync(generatedConfigPath, 'utf8'));
@@ -700,20 +909,27 @@ async function main() {
   console.log(`  ${'Logs'.padEnd(10)} ${logPath || 'terminal'}`);
   writeOk('React hot reload is active in the Android app; save a source change to see it update');
   console.log(`\n${color(colors.cyan, 'React development server:')}`);
-  monitorReactServer();
+  reactMonitor = monitorReactServer();
 }
 
-main().then(() => {
-  if (process.env.SOMALUX_ANDROID_EXIT_FILE) {
-    fs.writeFileSync(process.env.SOMALUX_ANDROID_EXIT_FILE, '0');
+async function start() {
+  try {
+    await acquireInstanceLock();
+    initializeLogStream();
+    await main();
+    if (process.env.SOMALUX_ANDROID_EXIT_FILE) {
+      fs.writeFileSync(process.env.SOMALUX_ANDROID_EXIT_FILE, '0');
+    }
+    if (logStream) logStream.end();
+  } catch (error) {
+    stopServers();
+    console.error(`${colors.red}❌ Android debug workflow failed: ${error.message}${colors.reset}`);
+    if (process.env.SOMALUX_ANDROID_EXIT_FILE) {
+      fs.writeFileSync(process.env.SOMALUX_ANDROID_EXIT_FILE, '1');
+    }
+    if (logStream) logStream.end();
+    process.exitCode = 1;
   }
-  if (logStream) logStream.end();
-}).catch((error) => {
-  stopServers();
-  console.error(`${colors.red}❌ Android debug workflow failed: ${error.message}${colors.reset}`);
-  if (process.env.SOMALUX_ANDROID_EXIT_FILE) {
-    fs.writeFileSync(process.env.SOMALUX_ANDROID_EXIT_FILE, '1');
-  }
-  if (logStream) logStream.end();
-  process.exitCode = 1;
-});
+}
+
+start();

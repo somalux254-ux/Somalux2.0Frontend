@@ -114,11 +114,11 @@ export const UsagePolicy = ({ onBack }) => {
   if (isFullPage) {
     return (
       <div className="settings-usage-policy-page" style={{ position: 'fixed', inset: 0, maxWidth: '100%', background: 'var(--bg-primary)', zIndex: 1200, display: 'flex', flexDirection: 'column', margin: 0, padding: 0, color: 'var(--text-primary)', overflowX: 'hidden' }}>
-        <div className="settings-stp-page-header fullpage" style={{ background: 'var(--bg-primary)' }}>
+        <div className="settings-stp-page-header" style={{ background: 'var(--bg-primary)' }}>
           <button className="settings-stp-back-btn" aria-label="Back" onClick={onBack}>
             <FiChevronLeft />
           </button>
-          <h1 className="settings-stp-page-title" style={{ margin: 0, fontSize: '18px', color: 'var(--text-primary)', textAlign: 'center' }}>Usage Policy</h1>
+          <h1 className="settings-stp-page-title">Usage Policy</h1>
           <div className="settings-stp-header-spacer" />
         </div>
         <div style={{ flex: 1, padding: 16, paddingTop: 0, width: '100%', maxWidth: '100%', boxSizing: 'border-box', background: 'var(--bg-primary)', overflowY: 'auto', overflowX: 'hidden' }}>

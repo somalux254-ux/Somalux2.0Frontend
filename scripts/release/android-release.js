@@ -455,6 +455,7 @@ function main() {
 
   console.log(`\n${paint(c.green, 'Syncing the Capacitor Android project...')}`);
   runLogged(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['cap', 'sync', 'android'], 'capacitor-sync', { env: buildEnv });
+  runLogged(process.execPath, ['scripts/sync-android-icons.js'], 'android-icons-sync', { env: buildEnv });
   console.log('Capacitor sync successful.');
 
   console.log(`\n${paint(c.green, 'Publishing the OTA web bundle...')}`);

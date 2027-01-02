@@ -1,5 +1,5 @@
 import React from 'react';
-import { FiBookmark, FiCheck, FiDownload, FiX } from 'react-icons/fi';
+import { FiBookmark, FiCheck, FiX } from 'react-icons/fi';
 import { AuthModal } from '../../../auth/AuthModal';
 import SubscriptionModal from '../../Subscriptions/SubscriptionModal';
 import { BookCoverImage } from '../BookCoverImage';
@@ -15,7 +15,6 @@ export const BookDetails = ({
   readerOpenError,
   offlineSaveState,
   offlineSaveError,
-  onSaveOffline,
   showAuthModal,
   setShowAuthModal,
   authAction,
@@ -43,17 +42,14 @@ export const BookDetails = ({
             {readerOpenError && <p className="reader-open-errorBKP" role="alert">{readerOpenError}</p>}
             {offlineSaveError && <p className="reader-open-errorBKP" role="alert">{offlineSaveError}</p>}
             <div className="actions-primary-rowBKP">
-              <button
-                type="button"
-                className="offline-book-actionBKP"
-                onClick={onSaveOffline}
-                disabled={['checking', 'saving', 'saved'].includes(offlineSaveState)}
-                aria-busy={offlineSaveState === 'saving'}
-                title={offlineSaveState === 'saved' ? 'Available offline' : 'Save for offline reading'}
-              >
-                {offlineSaveState === 'saved' ? <FiCheck aria-hidden="true" /> : <FiDownload aria-hidden="true" />}
-                <span>{offlineSaveState === 'saved' ? 'Available offline' : offlineSaveState === 'saving' ? 'Saving...' : offlineSaveState === 'error' ? 'Retry save' : offlineSaveState === 'checking' ? 'Checking...' : 'Save offline'}</span>
-              </button>
+              {offlineSaveState !== 'hidden' && (
+                <div className={`offline-book-statusBKP ${offlineSaveState === 'error' ? 'has-errorBKP' : ''} ${offlineSaveState === 'saved' ? 'is-savedBKP' : ''}`} role="status" aria-live="polite" aria-busy={['checking', 'saving'].includes(offlineSaveState)}>
+                  {offlineSaveState === 'error' && <FiX aria-hidden="true" />}
+                  <span>{offlineSaveState === 'saved' ? 'Offline' : offlineSaveState === 'error' ? 'Offline unavailable' : ['idle', 'checking'].includes(offlineSaveState) ? 'Checking offline' : 'Saving'}</span>
+                  {offlineSaveState === 'saved' && <FiCheck className="offline-status-checkBKP" strokeWidth={3} aria-hidden="true" />}
+                  {['idle', 'checking', 'saving'].includes(offlineSaveState) && <span className="offline-status-dotsBKP" aria-hidden="true"><i /><i /><i /></span>}
+                </div>
+              )}
               <button className={`read-book-actionBKP${openingBookId === selectedBook.id ? ' is-openingBKP' : ''}`} onClick={handleReadClick} disabled={openingBookId === selectedBook.id} aria-busy={openingBookId === selectedBook.id} title="Read this book">
                 {openingBookId === selectedBook.id ? (
                   <>

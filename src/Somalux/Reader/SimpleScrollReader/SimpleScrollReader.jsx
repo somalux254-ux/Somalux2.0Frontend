@@ -44,6 +44,7 @@ const SimpleScrollReader = ({ src, title, author, coverUrl, onClose, onAudioClos
   const MAX_ZOOM = 1;
   const DEFAULT_ZOOM = MIN_ZOOM;
   const audioSentenceIndexRef = useRef(0);
+  const nativeReadGenerationRef = useRef(0);
   const useNativeTextToSpeech = Capacitor.isNativePlatform?.() === true;
 
   useEffect(() => {
@@ -66,9 +67,6 @@ const SimpleScrollReader = ({ src, title, author, coverUrl, onClose, onAudioClos
       SystemBars.exitImmersiveReader().catch(() => {});
     };
   }, [readerClassName, isOpen]);
-
-  const nativeTtsLanguageRef = useRef(null);
-  const nativeTtsInitPromiseRef = useRef(null);
 
   const prepareBrowserTextToSpeech = useCallback(async () => {
     if (useNativeTextToSpeech) return true;
@@ -94,30 +92,6 @@ const SimpleScrollReader = ({ src, title, author, coverUrl, onClose, onAudioClos
     return true;
   }, [useNativeTextToSpeech]);
 
-  const prepareNativeTextToSpeech = useCallback(async () => {
-    if (!useNativeTextToSpeech) return true;
-    if (nativeTtsLanguageRef.current) return true;
-    if (!nativeTtsInitPromiseRef.current) {
-      nativeTtsInitPromiseRef.current = (async () => {
-        for (let attempt = 0; attempt < 10; attempt += 1) {
-          try {
-            const { languages = [] } = await TextToSpeech.getSupportedLanguages();
-            const language = languages.find(value => /^en(-|$)/i.test(value)) || languages[0];
-            if (language) {
-              nativeTtsLanguageRef.current = language;
-              return true;
-            }
-          } catch  {
-          }
-          await new Promise(resolve => setTimeout(resolve, 300));
-        }
-        return false;
-      })().finally(() => {
-        nativeTtsInitPromiseRef.current = null;
-      });
-    }
-    return nativeTtsInitPromiseRef.current;
-  }, [useNativeTextToSpeech]);
   const getZoomPercent = (value) => Math.max(0, Math.min(100, Math.round((Math.log(Math.max(MIN_ZOOM, value) / MIN_ZOOM) / Math.log(MAX_ZOOM / MIN_ZOOM)) * 100)));
   const loadingStartedAtRef = useRef(Date.now());
   // Debug: Log the PDF source
@@ -153,6 +127,7 @@ const SimpleScrollReader = ({ src, title, author, coverUrl, onClose, onAudioClos
     isReaderMountedRef.current = true;
     return () => {
       isReaderMountedRef.current = false;
+      nativeReadGenerationRef.current += 1;
       isPlayingRef.current = false;
       if (useNativeTextToSpeech) {
         TextToSpeech.stop().catch(() => {});
@@ -749,6 +724,75 @@ const SimpleScrollReader = ({ src, title, author, coverUrl, onClose, onAudioClos
     return pageData;
   }, []);
 
+  const streamNativeDocumentAudio = useCallback(async (startPage, generation) => {
+    try {
+      const source = documentSource || src;
+      const pdfDoc = pdfDocumentRef.current || (source ? await pdfjs.getDocument(source).promise : null);
+      if (!pdfDoc) throw new Error('PDF is not available for audio reading');
+      pdfDocumentRef.current = pdfDoc;
+
+      let pageNumber = Math.min(Math.max(startPage, 1), pdfDoc.numPages);
+      let firstReadablePage = null;
+      while (pageNumber <= pdfDoc.numPages) {
+        if (!isReaderMountedRef.current || generation !== nativeReadGenerationRef.current) return;
+        const pageData = await loadTextPage(pageNumber);
+        pageNumber += 1;
+        if (pageData?.text?.trim()) {
+          firstReadablePage = pageData;
+          break;
+        }
+      }
+
+      if (!firstReadablePage) {
+        if (generation === nativeReadGenerationRef.current) {
+          isPlayingRef.current = false;
+          setIsAudioPlaying(false);
+          setIsPaused(false);
+        }
+        return;
+      }
+
+      while (
+        isReaderMountedRef.current
+        && generation === nativeReadGenerationRef.current
+        && !isPlayingRef.current
+      ) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      if (!isReaderMountedRef.current || generation !== nativeReadGenerationRef.current) return;
+
+      await PersistentTts.speak({
+        text: `Page ${firstReadablePage.pageNum}. ${firstReadablePage.text.trim()}`,
+        title,
+        page: firstReadablePage.pageNum,
+      });
+      setAudioPageIndex(firstReadablePage.pageNum);
+
+      const batchSize = 6;
+      for (let batchStart = pageNumber; batchStart <= pdfDoc.numPages; batchStart += batchSize) {
+        if (!isReaderMountedRef.current || generation !== nativeReadGenerationRef.current) return;
+        const batchEnd = Math.min(pdfDoc.numPages, batchStart + batchSize - 1);
+        const pages = await Promise.all(
+          Array.from({ length: batchEnd - batchStart + 1 }, (_, index) => loadTextPage(batchStart + index))
+        );
+        if (!isReaderMountedRef.current || generation !== nativeReadGenerationRef.current) return;
+
+        const readablePages = pages.filter(page => page?.text?.trim());
+        if (readablePages.length === 0) continue;
+        await PersistentTts.append({
+          text: readablePages.map(page => `Page ${page.pageNum}. ${page.text.trim()}`).join('\n\n'),
+          page: readablePages[0].pageNum,
+        });
+      }
+    } catch (error) {
+      if (generation !== nativeReadGenerationRef.current) return;
+      isPlayingRef.current = false;
+      setIsAudioPlaying(false);
+      setIsPaused(false);
+      PersistentTts.stop().catch(() => {});
+    }
+  }, [documentSource, loadTextPage, src, title]);
+
   const handlePageDoubleClick = useCallback((pageNum) => {
     setCurrentPage(pageNum);
     setAudioPageIndex(pageNum);
@@ -838,7 +882,7 @@ const SimpleScrollReader = ({ src, title, author, coverUrl, onClose, onAudioClos
 
         TextToSpeech.speak({
           text: sentences[sentenceIndex],
-          lang: nativeTtsLanguageRef.current || 'en-US',
+          lang: 'en-US',
           rate: 1.0,
           pitch: 1.0,
           volume: 1.0,
@@ -968,34 +1012,16 @@ const SimpleScrollReader = ({ src, title, author, coverUrl, onClose, onAudioClos
   // Toggle audio playback (play/pause)
   const toggleAudio = useCallback(async () => {
     if (useNativeTextToSpeech) {
-      const ready = await prepareNativeTextToSpeech();
-      if (!ready) return;
       if (isAudioPlaying) {
+        isPlayingRef.current = false;
         await PersistentTts.pause();
         setIsAudioPlaying(false);
         setIsPaused(true);
-        isPlayingRef.current = false;
         pausedPageRef.current = currentPageAudioRef.current;
         return;
       }
-    } else if (typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
-      return;
-    }
 
-    if (isAudioPlaying) {
-      // Pause audio - save position for resume
-      if (useNativeTextToSpeech) {
-        await PersistentTts.pause();
-      } else {
-        window.speechSynthesis.pause();
-      }
-      setIsAudioPlaying(false);
-      setIsPaused(true);
-      isPlayingRef.current = false;
-      pausedPageRef.current = currentPageAudioRef.current;
-    } else if (isPaused) {
-      // Resume from pause - continue from saved position
-      if (useNativeTextToSpeech) {
+      if (isPaused) {
         currentPageAudioRef.current = pausedPageRef.current || currentPageAudioRef.current;
         await PersistentTts.resume();
         isPlayingRef.current = true;
@@ -1003,6 +1029,32 @@ const SimpleScrollReader = ({ src, title, author, coverUrl, onClose, onAudioClos
         setIsPaused(false);
         return;
       }
+
+      audioSentenceIndexRef.current = 0;
+      pausedPageRef.current = null;
+      pausedSentenceIndexRef.current = 0;
+      if (scrollAreaRef.current) scrollAreaRef.current.scrollTop = 0;
+      currentPageAudioRef.current = currentPage;
+      setAudioPageIndex(currentPage);
+      isPlayingRef.current = true;
+      setIsAudioPlaying(true);
+      setIsPaused(false);
+      const generation = ++nativeReadGenerationRef.current;
+      void streamNativeDocumentAudio(currentPage, generation);
+      return;
+    }
+
+    if (typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
+      return;
+    }
+
+    if (isAudioPlaying) {
+      window.speechSynthesis.pause();
+      setIsAudioPlaying(false);
+      setIsPaused(true);
+      isPlayingRef.current = false;
+      pausedPageRef.current = currentPageAudioRef.current;
+    } else if (isPaused) {
       window.speechSynthesis.resume();
       setIsAudioPlaying(true);
       setIsPaused(false);
@@ -1024,7 +1076,7 @@ const SimpleScrollReader = ({ src, title, author, coverUrl, onClose, onAudioClos
         return;
       }
       // Start at the first page containing text; covers and scanned pages are skipped.
-      if (!useNativeTextToSpeech) window.speechSynthesis.cancel();
+      window.speechSynthesis.cancel();
       audioSentenceIndexRef.current = 0;
       pausedPageRef.current = null;
       pausedSentenceIndexRef.current = 0;
@@ -1038,23 +1090,15 @@ const SimpleScrollReader = ({ src, title, author, coverUrl, onClose, onAudioClos
       isPlayingRef.current = true;
       setIsAudioPlaying(true);
       setIsPaused(false);
-      if (useNativeTextToSpeech) {
-        PersistentTts.speak({
-          text: selectedPageText,
-          title,
-          page: currentPage
-        }).catch(error => {
-        });
-        return;
-      }
       playPageAudio();
     }
-  }, [currentPage, ensureTextLoaded, isAudioPlaying, isPaused, playPageAudio, prepareBrowserTextToSpeech, prepareNativeTextToSpeech, title, useNativeTextToSpeech]);
+  }, [currentPage, ensureTextLoaded, isAudioPlaying, isPaused, playPageAudio, prepareBrowserTextToSpeech, streamNativeDocumentAudio, useNativeTextToSpeech]);
 
   audioToggleRef.current = toggleAudio;
   audioStateRef.current = { isAudioPlaying, isPaused };
 
   const stopAudio = useCallback(() => {
+    nativeReadGenerationRef.current += 1;
     if (useNativeTextToSpeech) {
       TextToSpeech.stop().catch(() => {});
       PersistentTts.stop().catch(() => {});

@@ -59,11 +59,20 @@ table {
   max-height: 100dvh !important;
 }
 
-.settings-user-agreement-page,
-.settings-privacy-policy-page,
-.settings-usage-policy-page,
 .upload-page-container {
   padding-top: env(safe-area-inset-top, 0px) !important;
+  padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+}
+
+.settings-usage-policy-page {
+  padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+}
+
+.settings-user-agreement-page {
+  padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+}
+
+.settings-privacy-policy-page {
   padding-bottom: env(safe-area-inset-bottom, 0px) !important;
 }
 
